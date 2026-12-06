@@ -29,6 +29,7 @@ class TimetableData {
 
   // User preferences
   final bool reminderEnabled;
+  final bool calendarReminderEnabled;
   final int reminderMinutesBefore;
   final bool showNonCurrentWeekInGrid;
   final bool hasCompletedOnboarding;
@@ -42,6 +43,7 @@ class TimetableData {
     this.unslottedCourses = const [],
     this.exemptCourseNames = const [],
     this.reminderEnabled = true,
+    this.calendarReminderEnabled = false,
     this.reminderMinutesBefore = 15,
     this.showNonCurrentWeekInGrid = false,
     this.hasCompletedOnboarding = false,
@@ -155,6 +157,7 @@ class TimetableData {
     List<UnslottedCourse>? unslottedCourses,
     List<String>? exemptCourseNames,
     bool? reminderEnabled,
+    bool? calendarReminderEnabled,
     int? reminderMinutesBefore,
     bool? showNonCurrentWeekInGrid,
     bool? hasCompletedOnboarding,
@@ -168,6 +171,8 @@ class TimetableData {
       unslottedCourses: unslottedCourses ?? this.unslottedCourses,
       exemptCourseNames: exemptCourseNames ?? this.exemptCourseNames,
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      calendarReminderEnabled:
+          calendarReminderEnabled ?? this.calendarReminderEnabled,
       reminderMinutesBefore:
           reminderMinutesBefore ?? this.reminderMinutesBefore,
       showNonCurrentWeekInGrid:
@@ -215,6 +220,8 @@ class TimetableData {
           .map((e) => e.toString())
           .toList(),
       reminderEnabled: json['reminderEnabled'] as bool? ?? true,
+      calendarReminderEnabled:
+          json['calendarReminderEnabled'] as bool? ?? false,
       reminderMinutesBefore:
           (json['reminderMinutesBefore'] as num?)?.toInt() ?? 15,
       showNonCurrentWeekInGrid:
@@ -233,6 +240,7 @@ class TimetableData {
         'unslottedCourses': unslottedCourses.map((e) => e.toJson()).toList(),
         'exemptCourseNames': exemptCourseNames,
         'reminderEnabled': reminderEnabled,
+        'calendarReminderEnabled': calendarReminderEnabled,
         'reminderMinutesBefore': reminderMinutesBefore,
         'showNonCurrentWeekInGrid': showNonCurrentWeekInGrid,
         'hasCompletedOnboarding': hasCompletedOnboarding,

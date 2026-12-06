@@ -241,9 +241,13 @@ class _HomeShellState extends State<HomeShell> {
             config: widget.controller.config,
             onReminderToggled: (v) =>
                 widget.controller.updateReminderSettings(enabled: v),
+            onCalendarReminderToggled: (v) =>
+                widget.controller.toggleCalendarReminder(v),
             onReminderMinutesChanged: (m) =>
                 widget.controller.updateReminderSettings(minutesBefore: m),
             onSendTestReminder: () => widget.controller.sendTestNotification(),
+            onSendCalendarTestReminder: () =>
+                widget.controller.sendCalendarTestNotification(),
             onShowNonCurrentWeekChanged: (v) =>
                 widget.controller.setShowNonCurrentWeek(v),
             onStartMondayChanged: (d) =>

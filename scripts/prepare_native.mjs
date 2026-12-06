@@ -107,6 +107,8 @@ function patchAndroidManifest() {
     'android.permission.USE_EXACT_ALARM',
     'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
     'android.permission.REQUEST_INSTALL_PACKAGES',
+    'android.permission.READ_CALENDAR',
+    'android.permission.WRITE_CALENDAR',
   ];
   const permBlock = perms
     .filter((p) => !xml.includes(p))
@@ -152,6 +154,19 @@ function patchAndroidManifest() {
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:exported="false"
+            android:name=".ClassReminderReceiver" />
+        <receiver
+            android:exported="false"
+            android:name=".ReminderBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
 

@@ -41,6 +41,69 @@ enum PinWidgetStatus {
   failed,
 }
 
+class ReminderDiagnostics {
+  final bool notificationsEnabled;
+  final int channelImportance;
+  final bool channelHasSound;
+  final bool channelHasVibration;
+  final bool ignoringBattery;
+  final bool canExactAlarm;
+  final bool hasCalendarPermission;
+  final String channelId;
+
+  const ReminderDiagnostics({
+    required this.notificationsEnabled,
+    required this.channelImportance,
+    required this.channelHasSound,
+    required this.channelHasVibration,
+    required this.ignoringBattery,
+    required this.canExactAlarm,
+    required this.hasCalendarPermission,
+    required this.channelId,
+  });
+
+  bool get channelReady =>
+      notificationsEnabled &&
+      channelImportance >= 4 &&
+      channelHasSound &&
+      channelHasVibration;
+
+  static const fallback = ReminderDiagnostics(
+    notificationsEnabled: true,
+    channelImportance: 4,
+    channelHasSound: true,
+    channelHasVibration: true,
+    ignoringBattery: true,
+    canExactAlarm: true,
+    hasCalendarPermission: false,
+    channelId: 'gclass_class_reminder_v3',
+  );
+}
+
+class CalendarSyncResult {
+  final String status; // OK, NO_PERMISSION, NO_CALENDAR, UNSUPPORTED, FAILED
+  final int syncedCount;
+
+  const CalendarSyncResult({
+    required this.status,
+    required this.syncedCount,
+  });
+
+  bool get isOk => status == 'OK';
+}
+
+class CalendarTestResult {
+  final String status; // OK, NO_PERMISSION, NO_CALENDAR, UNSUPPORTED, FAILED
+  final int secondsUntil;
+
+  const CalendarTestResult({
+    required this.status,
+    this.secondsUntil = 60,
+  });
+
+  bool get isOk => status == 'OK';
+}
+
 class NativeBridge {
   static const MethodChannel _channel =
       MethodChannel('com.arousx.gdbtu_kebiao/native');
@@ -145,6 +208,152 @@ class NativeBridge {
       return PinWidgetStatus.failed;
     } catch (_) {
       return PinWidgetStatus.failed;
+    }
+  }
+
+  static Future<ReminderDiagnostics> getReminderDiagnostics() async {
+    if (kIsWeb) return ReminderDiagnostics.fallback;
+    try {
+      final raw = await _channel
+          .invokeMapMethod<String, dynamic>('getReminderDiagnostics');
+      if (raw == null) return ReminderDiagnostics.fallback;
+      return ReminderDiagnostics(
+        notificationsEnabled: (raw['notificationsEnabled'] as bool?) ?? true,
+        channelImportance: (raw['channelImportance'] as num?)?.toInt() ?? 4,
+        channelHasSound: (raw['channelHasSound'] as bool?) ?? false,
+        channelHasVibration: (raw['channelHasVibration'] as bool?) ?? false,
+        ignoringBattery: (raw['ignoringBattery'] as bool?) ?? false,
+        canExactAlarm: (raw['canExactAlarm'] as bool?) ?? false,
+        hasCalendarPermission: (raw['hasCalendarPermission'] as bool?) ?? false,
+        channelId: (raw['channelId'] as String?) ?? 'gclass_class_reminder_v3',
+      );
+    } catch (_) {
+      return ReminderDiagnostics.fallback;
+    }
+  }
+
+  static Future<bool> requestCalendarPermission() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('requestCalendarPermission') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<CalendarSyncResult> syncCalendarEvents(
+    List<Map<String, dynamic>> events,
+  ) async {
+    if (kIsWeb) {
+      return const CalendarSyncResult(status: 'UNSUPPORTED', syncedCount: 0);
+    }
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'syncCalendarEvents',
+        {'events': events},
+      );
+      if (raw == null) {
+        return const CalendarSyncResult(status: 'FAILED', syncedCount: 0);
+      }
+      return CalendarSyncResult(
+        status: (raw['status'] as String?) ?? 'FAILED',
+        syncedCount: (raw['syncedCount'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return const CalendarSyncResult(status: 'FAILED', syncedCount: 0);
+    }
+  }
+
+  static Future<int> clearCalendarEvents() async {
+    if (kIsWeb) return 0;
+    try {
+      return await _channel.invokeMethod<int>('clearCalendarEvents') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<CalendarTestResult> scheduleCalendarTest() async {
+    if (kIsWeb) {
+      return const CalendarTestResult(status: 'UNSUPPORTED');
+    }
+    try {
+      final raw = await _channel
+          .invokeMapMethod<String, dynamic>('scheduleCalendarTest');
+      if (raw == null) {
+        return const CalendarTestResult(status: 'FAILED');
+      }
+      return CalendarTestResult(
+        status: (raw['status'] as String?) ?? 'FAILED',
+        secondsUntil: (raw['secondsUntil'] as num?)?.toInt() ?? 60,
+      );
+    } catch (_) {
+      return const CalendarTestResult(status: 'FAILED');
+    }
+  }
+
+  static Future<String> scheduleNativeAlarm({
+    required int id,
+    required String title,
+    required String body,
+    required int triggerAtMillis,
+    bool persist = false,
+  }) async {
+    if (kIsWeb) return 'UNSUPPORTED';
+    try {
+      return await _channel.invokeMethod<String>(
+            'scheduleNativeAlarm',
+            {
+              'id': id,
+              'title': title,
+              'body': body,
+              'triggerAtMillis': triggerAtMillis,
+              'persist': persist,
+            },
+          ) ??
+          'FAILED';
+    } catch (_) {
+      return 'FAILED';
+    }
+  }
+
+  static Future<int> replaceNativeAlarms(
+    List<Map<String, dynamic>> alarms,
+  ) async {
+    if (kIsWeb) return 0;
+    try {
+      return await _channel.invokeMethod<int>(
+            'replaceNativeAlarms',
+            {'alarms': alarms},
+          ) ??
+          0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<void> cancelNativeAlarms() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('cancelNativeAlarms');
+    } catch (_) {}
+  }
+
+  static Future<bool> showNativeNotificationNow({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'showNativeNotificationNow',
+            {'id': id, 'title': title, 'body': body},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
     }
   }
 }

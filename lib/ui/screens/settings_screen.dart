@@ -13,8 +13,11 @@ class SettingsScreen extends StatefulWidget {
   final TimetableData data;
   final AppRemoteConfig config;
   final ValueChanged<bool> onReminderToggled;
+  final Future<CalendarSyncResult> Function(bool enabled)
+      onCalendarReminderToggled;
   final ValueChanged<int> onReminderMinutesChanged;
-  final Future<bool> Function() onSendTestReminder;
+  final Future<TestReminderResult> Function() onSendTestReminder;
+  final Future<CalendarTestResult> Function() onSendCalendarTestReminder;
   final ValueChanged<bool> onShowNonCurrentWeekChanged;
   final ValueChanged<String> onStartMondayChanged;
   final ValueChanged<String> onUnexemptCourse;
@@ -29,8 +32,10 @@ class SettingsScreen extends StatefulWidget {
     required this.data,
     required this.config,
     required this.onReminderToggled,
+    required this.onCalendarReminderToggled,
     required this.onReminderMinutesChanged,
     required this.onSendTestReminder,
+    required this.onSendCalendarTestReminder,
     required this.onShowNonCurrentWeekChanged,
     required this.onStartMondayChanged,
     required this.onUnexemptCourse,
@@ -45,21 +50,81 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   LocalAppInfo _appInfo = LocalAppInfo.fallback;
+  ReminderDiagnostics _diag = ReminderDiagnostics.fallback;
   bool _checkingUpdate = false;
+  bool _syncingCalendar = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadAppInfo();
   }
 
-  Future<void> _loadAppInfo() async {
-    final info = await NativeBridge.getAppInfo();
-    if (mounted) {
-      setState(() => _appInfo = info);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadAppInfo();
     }
+  }
+
+  Future<void> _loadAppInfo() async {
+    final results = await Future.wait([
+      NativeBridge.getAppInfo(),
+      NativeBridge.getReminderDiagnostics(),
+    ]);
+    if (mounted) {
+      setState(() {
+        _appInfo = results[0] as LocalAppInfo;
+        _diag = results[1] as ReminderDiagnostics;
+      });
+    }
+  }
+
+  Future<void> _handleCalendarToggle(bool enabled) async {
+    if (_syncingCalendar) return;
+    setState(() => _syncingCalendar = true);
+    final res = await widget.onCalendarReminderToggled(enabled);
+    await _loadAppInfo();
+    if (!mounted) return;
+    setState(() => _syncingCalendar = false);
+
+    final String msg;
+    if (!enabled) {
+      msg = '已关闭并清空系统日历中的「GClass 课刻」课程日程';
+    } else if (res.isOk) {
+      msg = res.syncedCount > 0
+          ? '已写入 ${res.syncedCount} 节近期课程到系统日历，开课前 ${widget.data.reminderMinutesBefore} 分钟将由系统日历准点响铃弹窗'
+          : '已开启系统日历托管，同步课表后将自动写入系统日历';
+    } else if (res.status == 'NO_PERMISSION') {
+      msg = '未授予日历权限，请在系统弹窗或应用权限中允许「日历」读写';
+    } else if (res.status == 'UNSUPPORTED') {
+      msg = '系统日历同步仅支持 Android 手机端';
+    } else {
+      msg = '写入系统日历失败，请检查手机自带日历应用是否已启用';
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        duration: const Duration(seconds: 4),
+        action: res.status == 'NO_PERMISSION'
+            ? SnackBarAction(
+                label: '去授权',
+                onPressed: () => NativeBridge.openAppSettings(),
+              )
+            : null,
+      ),
+    );
   }
 
   Future<void> _checkAppUpdate() async {
@@ -196,106 +261,203 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showReminderKeepAliveSheet(BuildContext context) {
+  Future<void> _showReminderKeepAliveSheet(BuildContext context) async {
+    await _loadAppInfo();
+    if (!context.mounted) return;
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '后台防拦截与提醒测试',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '课前提醒托管给系统闹钟，不需要 App 一直挂在后台；但小米、华为、OPPO、vivo 等系统建议开启以下三项，防止杀后台后不弹横幅或漏弹：',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.5,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Card(
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.notifications_active_rounded),
-                        title: const Text('开启顶部横幅弹窗与震动'),
-                        subtitle: const Text('直达提醒渠道设置，勾选「横幅/悬浮通知」与「震动」'),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => NativeBridge.openNotificationChannelSettings(
-                          NotificationService.channelId,
-                        ),
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> refreshSheet() async {
+              await _loadAppInfo();
+              if (ctx.mounted) setSheetState(() {});
+            }
+
+            final diag = _diag;
+            final channelStatusText = diag.channelReady
+                ? '已开启横幅、响铃与震动'
+                : '系统默认关掉了部分提醒项（${!diag.notificationsEnabled ? '总通知' : ''}${!diag.channelHasSound ? ' 铃声' : ''}${!diag.channelHasVibration ? ' 震动' : ''}${diag.channelImportance < 4 ? ' 横幅' : ''}），点此一键补开';
+
+            return SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '提醒体检与后台防拦截测试',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '国产系统对独立 App 通知管控较严：最省心的方式是开启「托管到系统日历提醒」（天生带横幅、响铃与震动）；若使用 App 本地提醒，请确保下方各项亮绿勾：',
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                        color: scheme.onSurfaceVariant,
                       ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.battery_saver_rounded),
-                        title: const Text('允许后台无限制运行'),
-                        subtitle: Text(
-                          _appInfo.ignoringBattery
-                              ? '已加入系统电池优化白名单'
-                              : '点此将 GClass 课刻加入电池优化白名单',
-                        ),
-                        trailing: Icon(
-                          _appInfo.ignoringBattery
-                              ? Icons.check_circle_rounded
-                              : Icons.chevron_right_rounded,
-                          color: _appInfo.ignoringBattery
-                              ? const Color(0xFF22C55E)
-                              : null,
-                        ),
-                        onTap: () async {
-                          await NativeBridge.openBatterySettings();
-                          await _loadAppInfo();
-                        },
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.alarm_on_rounded),
-                        title: const Text('开启精准定时闹钟'),
-                        subtitle: const Text('避免系统省电把课前提醒延迟 5–15 分钟'),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => NativeBridge.openExactAlarmSettings(),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final ok = await widget.onSendTestReminder();
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                      if (mounted) {
-                        ScaffoldMessenger.of(this.context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              ok
-                                  ? '已预约 5 秒后弹出测试提醒，你可以立刻切回桌面或锁屏测试'
-                                  : '当前环境暂不支持本地通知（请在手机端测试）',
+                    ),
+                    const SizedBox(height: 14),
+                    Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.event_available_rounded),
+                            title: const Text('系统日历提醒权限（最稳推荐）'),
+                            subtitle: Text(
+                              diag.hasCalendarPermission
+                                  ? '已授权 · 系统日历自带横幅、响铃、震动且不杀后台'
+                                  : '点此授权，开启后彻底免去手动调通知设置',
                             ),
+                            trailing: Icon(
+                              diag.hasCalendarPermission
+                                  ? Icons.check_circle_rounded
+                                  : Icons.chevron_right_rounded,
+                              color: diag.hasCalendarPermission
+                                  ? const Color(0xFF22C55E)
+                                  : null,
+                            ),
+                            onTap: () async {
+                              await _handleCalendarToggle(true);
+                              await refreshSheet();
+                            },
                           ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.notifications_active_outlined),
-                    label: const Text('发送 5 秒后测试提醒'),
-                  ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading:
+                                const Icon(Icons.notifications_active_rounded),
+                            title: const Text('App 通知横幅、铃声与震动'),
+                            subtitle: Text(channelStatusText.trim()),
+                            trailing: Icon(
+                              diag.channelReady
+                                  ? Icons.check_circle_rounded
+                                  : Icons.warning_amber_rounded,
+                              color: diag.channelReady
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFFF59E0B),
+                            ),
+                            onTap: () async {
+                              await NativeBridge.openNotificationChannelSettings(
+                                diag.channelId,
+                              );
+                              await Future<void>.delayed(
+                                const Duration(milliseconds: 500),
+                              );
+                              await refreshSheet();
+                            },
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.battery_saver_rounded),
+                            title: const Text('允许后台无限制运行'),
+                            subtitle: Text(
+                              diag.ignoringBattery
+                                  ? '已加入系统电池优化白名单'
+                                  : '点此将 GClass 课刻加入电池优化白名单',
+                            ),
+                            trailing: Icon(
+                              diag.ignoringBattery
+                                  ? Icons.check_circle_rounded
+                                  : Icons.chevron_right_rounded,
+                              color: diag.ignoringBattery
+                                  ? const Color(0xFF22C55E)
+                                  : null,
+                            ),
+                            onTap: () async {
+                              await NativeBridge.openBatterySettings();
+                              await Future<void>.delayed(
+                                const Duration(milliseconds: 500),
+                              );
+                              await refreshSheet();
+                            },
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.alarm_on_rounded),
+                            title: const Text('开启精准定时闹钟'),
+                            subtitle: Text(
+                              diag.canExactAlarm
+                                  ? '已授予精准闹钟权限'
+                                  : '未开启时系统会把 5 秒/课前提醒延迟 5–15 分钟',
+                            ),
+                            trailing: Icon(
+                              diag.canExactAlarm
+                                  ? Icons.check_circle_rounded
+                                  : Icons.warning_amber_rounded,
+                              color: diag.canExactAlarm
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFFF59E0B),
+                            ),
+                            onTap: () async {
+                              await NativeBridge.openExactAlarmSettings();
+                              await Future<void>.delayed(
+                                const Duration(milliseconds: 500),
+                              );
+                              await refreshSheet();
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          final res = await widget.onSendCalendarTestReminder();
+                          await refreshSheet();
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          if (mounted) {
+                            final msg = res.isOk
+                                ? '已写入系统日历测试日程，约 ${res.secondsUntil} 秒后系统日历将自动弹横幅并响铃震动（可直接回桌面或锁屏等待）'
+                                : res.status == 'NO_PERMISSION'
+                                    ? '请先授予日历权限后再测试系统日历提醒'
+                                    : '写入系统日历测试日程失败';
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(msg),
+                                duration: const Duration(seconds: 5),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.event_available_rounded),
+                        label: const Text('测试系统日历提醒（约 1 分钟后 · 推荐）'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final res = await widget.onSendTestReminder();
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(res.message),
+                                duration: const Duration(seconds: 5),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.notifications_active_outlined),
+                        label: const Text('测试 App 原生 5 秒后提醒'),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -380,12 +542,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               children: [
                 SwitchListTile(
-                  title: const Text('开启上课前本地提醒'),
-                  subtitle: const Text('无需联网，托管给系统闹钟准点通知教室和节次'),
+                  title: const Text('托管到系统日历提醒（推荐）'),
+                  subtitle: Text(
+                    _syncingCalendar
+                        ? '正在写入专属「GClass 课刻」系统日历...'
+                        : '写入专属系统日历，杀后台/重启必弹横幅、响铃与震动，适配流体云/实况窗',
+                  ),
+                  value: data.calendarReminderEnabled,
+                  onChanged: _syncingCalendar ? null : _handleCalendarToggle,
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  title: const Text('开启 App 本地课前通知'),
+                  subtitle: const Text('由原生系统闹钟唤醒推送，可与系统日历同时或单独开启'),
                   value: data.reminderEnabled,
                   onChanged: widget.onReminderToggled,
                 ),
-                if (data.reminderEnabled)
+                if (data.reminderEnabled || data.calendarReminderEnabled)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
                     child: Column(
@@ -417,8 +590,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.notifications_active_outlined),
-                  title: const Text('后台防拦截与提醒测试'),
-                  subtitle: const Text('配置电池白名单、精准闹钟并测试锁屏弹通知'),
+                  title: const Text('提醒体检与测试'),
+                  subtitle: const Text('实时检测系统日历、横幅铃声、电池白名单并测试弹窗'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _showReminderKeepAliveSheet(context),
                 ),

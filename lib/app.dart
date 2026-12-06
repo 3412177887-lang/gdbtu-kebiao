@@ -4,6 +4,7 @@ import 'models/course.dart';
 import 'models/timetable_state.dart';
 import 'services/config_service.dart';
 import 'services/merge_service.dart';
+import 'services/native_bridge.dart';
 import 'services/notification_service.dart';
 import 'services/storage_service.dart';
 import 'services/widget_service.dart';
@@ -39,7 +40,8 @@ class AppController extends ChangeNotifier {
     await _widgetService.init();
     await _notificationService.init();
     await _widgetService.syncWidgets(_data, _config);
-    if (_data.hasAnyCourses && _data.reminderEnabled) {
+    if (_data.hasAnyCourses &&
+        (_data.reminderEnabled || _data.calendarReminderEnabled)) {
       await _notificationService.rescheduleAll(_data, _config);
     }
 
@@ -190,8 +192,40 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<bool> sendTestNotification() =>
+  Future<TestReminderResult> sendTestNotification() =>
       _notificationService.scheduleTestNotification();
+
+  Future<CalendarTestResult> sendCalendarTestNotification() =>
+      _notificationService.scheduleCalendarTest();
+
+  Future<CalendarSyncResult> toggleCalendarReminder(bool enabled) async {
+    if (enabled) {
+      final result = await _notificationService.syncSystemCalendar(
+        _data,
+        _config,
+        requestPerm: true,
+      );
+      if (result.isOk) {
+        _data = _data.copyWith(calendarReminderEnabled: true);
+        await _storageService.saveTimetable(_data);
+        notifyListeners();
+      }
+      return result;
+    } else {
+      await _notificationService.clearSystemCalendar();
+      _data = _data.copyWith(calendarReminderEnabled: false);
+      await _storageService.saveTimetable(_data);
+      notifyListeners();
+      return const CalendarSyncResult(status: 'OK', syncedCount: 0);
+    }
+  }
+
+  Future<CalendarSyncResult> syncCalendarNow() =>
+      _notificationService.syncSystemCalendar(
+        _data,
+        _config,
+        requestPerm: true,
+      );
 
   Future<void> updateReminderSettings({
     bool? enabled,
