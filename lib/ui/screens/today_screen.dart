@@ -13,6 +13,7 @@ class TodayScreen extends StatefulWidget {
   final VoidCallback onSyncTap;
   final VoidCallback onAddManualTap;
   final void Function(CourseItem course) onCourseTap;
+  final ValueChanged<Color?>? onHeroAccentChanged;
 
   const TodayScreen({
     super.key,
@@ -21,6 +22,7 @@ class TodayScreen extends StatefulWidget {
     required this.onSyncTap,
     required this.onAddManualTap,
     required this.onCourseTap,
+    this.onHeroAccentChanged,
   });
 
   @override
@@ -31,8 +33,21 @@ class _TodayScreenState extends State<TodayScreen> {
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
   int? _manualDayOffset;
+  Color? _lastNotifiedAccent;
+  bool _hasNotifiedAccent = false;
 
   static const _weekdays = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+  void _syncHeroAccent(Color? accent) {
+    final cb = widget.onHeroAccentChanged;
+    if (cb == null) return;
+    if (_hasNotifiedAccent && accent == _lastNotifiedAccent) return;
+    _hasNotifiedAccent = true;
+    _lastNotifiedAccent = accent;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) cb(accent);
+    });
+  }
 
   @override
   void initState() {
@@ -74,6 +89,7 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.data.hasAnyCourses) {
+      _syncHeroAccent(null);
       return _buildEmptyOnboarding(context);
     }
 
@@ -214,6 +230,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     if (view.courses.isEmpty) {
+      _syncHeroAccent(null);
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -296,6 +313,7 @@ class _TodayScreenState extends State<TodayScreen> {
     }
 
     if (allFinishedToday) {
+      _syncHeroAccent(null);
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -352,6 +370,7 @@ class _TodayScreenState extends State<TodayScreen> {
         : null;
 
     final palette = CoursePalette.of(c.colorIndex);
+    _syncHeroAccent(palette.accent);
     final hsl = HSLColor.fromColor(palette.accent);
     final deepStart = hsl
         .withLightness((hsl.lightness * 0.42).clamp(0.14, 0.28))

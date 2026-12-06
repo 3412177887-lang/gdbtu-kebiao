@@ -27,6 +27,13 @@ class _HomeShellState extends State<HomeShell> {
   final GlobalKey<WeekScreenState> _weekKey = GlobalKey<WeekScreenState>();
   String? _flyingCourseId;
   bool _checkedStartupUpdate = false;
+  Color? _heroAccentColor;
+
+  static const _defaultAuroraStops = [
+    Color(0xFF10B981),
+    Color(0xFF3B82F6),
+    Color(0xFFFFFFFF),
+  ];
 
   @override
   void initState() {
@@ -304,11 +311,9 @@ class _HomeShellState extends State<HomeShell> {
             ),
             Positioned.fill(
               child: AuroraBackground(
-                colorStops: const [
-                  Color(0xFF10B981),
-                  Color(0xFF3B82F6),
-                  Color(0xFFFFFFFF),
-                ],
+                colorStops: _heroAccentColor != null
+                    ? AuroraBackground.paletteFromAccent(_heroAccentColor!)
+                    : _defaultAuroraStops,
                 amplitude: 1.0,
                 blend: 0.5,
                 heightFraction: 0.45,
@@ -357,6 +362,11 @@ class _HomeShellState extends State<HomeShell> {
                       onSyncTap: () => _openSyncWithOnboarding(),
                       onAddManualTap: _openAddCourse,
                       onCourseTap: _openCourseDetail,
+                      onHeroAccentChanged: (accent) {
+                        if (_heroAccentColor != accent) {
+                          setState(() => _heroAccentColor = accent);
+                        }
+                      },
                     ),
                   ),
                   RepaintBoundary(
