@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/course.dart';
 import '../theme/app_theme.dart';
+import 'rubber_segment.dart';
 
 class CourseEditorSheet extends StatefulWidget {
   final CourseItem? existing;
@@ -299,26 +300,20 @@ class _CourseEditorSheetState extends State<CourseEditorSheet> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  ChoiceChip(
-                    label: const Text('全部周'),
-                    selected: _parity == 'all',
-                    onSelected: (_) => setState(() => _parity = 'all'),
-                  ),
-                  ChoiceChip(
-                    label: const Text('仅单周'),
-                    selected: _parity == 'odd',
-                    onSelected: (_) => setState(() => _parity = 'odd'),
-                  ),
-                  ChoiceChip(
-                    label: const Text('仅双周'),
-                    selected: _parity == 'even',
-                    onSelected: (_) => setState(() => _parity = 'even'),
-                  ),
+              const SizedBox(height: 10),
+              RubberSegment<String>(
+                expand: true,
+                height: 38,
+                fontSize: 13,
+                radius: 11,
+                inset: 3,
+                items: const [
+                  RubberSegmentItem(value: 'all', label: '全部周'),
+                  RubberSegmentItem(value: 'odd', label: '仅单周'),
+                  RubberSegmentItem(value: 'even', label: '仅双周'),
                 ],
+                value: _parity,
+                onChanged: (val) => setState(() => _parity = val),
               ),
               const SizedBox(height: 12),
               TextFormField(

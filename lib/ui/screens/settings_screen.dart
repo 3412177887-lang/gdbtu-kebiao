@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/app_config.dart';
 import '../../models/timetable_state.dart';
+import '../widgets/rubber_segment.dart';
 
 class SettingsScreen extends StatelessWidget {
   final TimetableData data;
@@ -112,22 +113,29 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 if (data.reminderEnabled)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                    child: Row(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('提前时长', style: TextStyle(fontSize: 13)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Wrap(
-                            spacing: 8,
-                            children: [10, 15, 20, 30].map((min) {
-                              return ChoiceChip(
-                                label: Text('$min分钟'),
-                                selected: data.reminderMinutesBefore == min,
-                                onSelected: (_) => onReminderMinutesChanged(min),
-                              );
-                            }).toList(),
-                          ),
+                        const Text(
+                          '提前提醒时长',
+                          style: TextStyle(fontSize: 12.5),
+                        ),
+                        const SizedBox(height: 8),
+                        RubberSegment<int>(
+                          expand: true,
+                          height: 36,
+                          fontSize: 12.5,
+                          radius: 10,
+                          inset: 3,
+                          items: const [
+                            RubberSegmentItem(value: 10, label: '10分'),
+                            RubberSegmentItem(value: 15, label: '15分'),
+                            RubberSegmentItem(value: 20, label: '20分'),
+                            RubberSegmentItem(value: 30, label: '30分'),
+                          ],
+                          value: data.reminderMinutesBefore,
+                          onChanged: onReminderMinutesChanged,
                         ),
                       ],
                     ),

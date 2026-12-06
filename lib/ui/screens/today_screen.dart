@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../models/app_config.dart';
 import '../../models/course.dart';
 import '../../models/timetable_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rubber_segment.dart';
 import '../widgets/tactile_tap.dart';
 
 class TodayScreen extends StatefulWidget {
@@ -116,21 +116,17 @@ class _TodayScreenState extends State<TodayScreen> {
                 ],
               ),
             ),
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              segments: const [
-                ButtonSegment(value: 0, label: Text('今天')),
-                ButtonSegment(value: 1, label: Text('明天')),
+            RubberSegment<int>(
+              items: const [
+                RubberSegmentItem(value: 0, label: '今天'),
+                RubberSegmentItem(value: 1, label: '明天'),
               ],
-              selected: {showingTomorrow ? 1 : 0},
-              onSelectionChanged: (sel) {
-                HapticFeedback.selectionClick();
-                setState(() => _manualDayOffset = sel.first);
-              },
+              value: showingTomorrow ? 1 : 0,
+              height: 36,
+              fontSize: 13,
+              radius: 11,
+              inset: 3,
+              onChanged: (val) => setState(() => _manualDayOffset = val),
             ),
           ],
         ),
