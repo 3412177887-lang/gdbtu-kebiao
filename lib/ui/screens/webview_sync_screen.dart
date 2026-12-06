@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -71,7 +72,148 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
   void initState() {
     super.initState();
     _statusTitle = widget.isRefreshMode ? '正在后台刷新课表' : '正在连接统一身份认证';
-    _armSlowFallbackTimer();
+    if (kIsWeb) {
+      _runWebPreviewDemoSync();
+    } else {
+      _armSlowFallbackTimer();
+    }
+  }
+
+  /// On Flutter Web (VS Code Chrome preview), cross-origin iframes cannot scrape
+  /// vpn.gdbtu.edu.cn directly, so we play the full real MetaBalls -> green
+  /// checkmark flow and return realistic GDBTU preview data for UI testing.
+  Future<void> _runWebPreviewDemoSync() async {
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    if (!mounted || _finished) return;
+    setState(() {
+      _statusTitle = '已识别当前第 15 周';
+      _statusSubtitle = 'Chrome 预览模式：正在载入模拟课表...';
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    if (!mounted || _finished) return;
+    _finished = true;
+    setState(() {
+      _syncCompleted = true;
+      _statusTitle = '同步完成';
+      _statusSubtitle = '已载入 8 条模拟排课（真机 APK 将连接学校真实教务）';
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 1050));
+    if (!mounted) return;
+    final allWeeks = List.generate(18, (i) => i + 1);
+    final demoCourses = [
+      CourseItem.fromParserJson({
+        'name': '前端开发技术（JsJq）',
+        'teacher': '郭源',
+        'dayOfWeek': 1,
+        'startPeriod': 1,
+        'endPeriod': 2,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '明辨楼302 软件体系架构设计实训室',
+        'courseType': '初修',
+        'credits': '4.0',
+      }),
+      CourseItem.fromParserJson({
+        'name': '前端开发技术（JsJq）',
+        'teacher': '郭源',
+        'dayOfWeek': 1,
+        'startPeriod': 3,
+        'endPeriod': 4,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '明辨楼302 软件体系架构设计实训室',
+        'courseType': '初修',
+        'credits': '4.0',
+      }),
+      CourseItem.fromParserJson({
+        'name': '高等数学A（一）',
+        'teacher': '梁拯',
+        'dayOfWeek': 1,
+        'startPeriod': 3,
+        'endPeriod': 4,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '致知楼410',
+        'courseType': '重修',
+        'credits': '4.0',
+      }),
+      CourseItem.fromParserJson({
+        'name': '大学英语（三）',
+        'teacher': '赵老师',
+        'dayOfWeek': 1,
+        'startPeriod': 5,
+        'endPeriod': 6,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '信义楼304',
+        'courseType': '初修',
+        'credits': '3.0',
+      }),
+      CourseItem.fromParserJson({
+        'name': '马克思主义基本原理',
+        'teacher': '李老师',
+        'dayOfWeek': 2,
+        'startPeriod': 1,
+        'endPeriod': 2,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '致知楼205',
+        'courseType': '初修',
+        'credits': '3.0',
+      }),
+      CourseItem.fromParserJson({
+        'name': '数据结构与算法分析',
+        'teacher': '陈老师',
+        'dayOfWeek': 2,
+        'startPeriod': 3,
+        'endPeriod': 4,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '明辨楼404 信息安全实训室',
+        'courseType': '初修',
+        'credits': '4.0',
+      }),
+      CourseItem.fromParserJson({
+        'name': '高等数学A（一）',
+        'teacher': '梁拯',
+        'dayOfWeek': 4,
+        'startPeriod': 3,
+        'endPeriod': 4,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '信义楼405',
+        'courseType': '重修',
+        'credits': '4.0',
+      }),
+      CourseItem.fromParserJson({
+        'name': '大学英语（三）',
+        'teacher': '赵老师',
+        'dayOfWeek': 5,
+        'startPeriod': 1,
+        'endPeriod': 2,
+        'weeks': allWeeks,
+        'weeksText': '1-18周',
+        'location': '信义楼304',
+        'courseType': '初修',
+        'credits': '3.0',
+      }),
+    ];
+    Navigator.of(context).pop(
+      SyncPayload(
+        courses: demoCourses,
+        unslottedCourses: const [
+          UnslottedCourse(
+            name: '大学美育',
+            courseCode: '0006210',
+            credits: '1.0',
+            timeLocation: '1-16周',
+          ),
+        ],
+        semesterName: '2026-2027学年第一学期',
+        semesterStartMonday: '2026-08-31',
+        totalWeeks: 20,
+      ),
+    );
   }
 
   @override
@@ -376,8 +518,9 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
                 ),
               if (!showCover && _loadProgress > 0 && _loadProgress < 1)
                 LinearProgressIndicator(value: _loadProgress, minHeight: 2),
-              Expanded(
-                child: InAppWebView(
+              if (!kIsWeb)
+                Expanded(
+                  child: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(_initialUrl)),
                   initialSettings: InAppWebViewSettings(
                     javaScriptEnabled: true,

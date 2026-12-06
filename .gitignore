@@ -8,6 +8,7 @@ build/
 # Generated platform shells (recreated cleanly by CI via `flutter create` + `scripts/prepare_native.mjs`)
 /android/
 /ios/
+/web/
 
 # IDE & OS
 .idea/

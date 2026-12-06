@@ -170,7 +170,7 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
         rate: 0.1 * math.pi + h1[1] * 0.3 * math.pi,
         reach: 4.5 + h1[1] * 4.5,
         toggle: (h2[0] * 2).floor(),
-        radius: 0.65 + h2[2] * 1.35,
+        radius: 1.35 + h2[2] * 0.8,
         delay: 0.08 + _fract(h1[2] * 7.31 + h2[1] * 3.17) * 0.45,
       );
     });
@@ -532,17 +532,17 @@ class _MetaBallsPainter extends CustomPainter {
         0, 0, 0, 0, r,
         0, 0, 0, 0, g,
         0, 0, 0, 0, b,
-        0, 0, 0, 22, -10.5 * 255,
+        0, 0, 0, 22, -9.0 * 255,
       ]);
 
     canvas.saveLayer(rect, thresholdPaint);
 
-    final blurSigma = (pxPerUnit * 0.95).clamp(6.0, 16.0);
+    final blurSigma = (pxPerUnit * 1.15).clamp(7.0, 18.0);
     final blobPaint = Paint()
       ..color = Colors.white
       ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, blurSigma);
 
-    const checkStrokeRadius = 1.65;
+    const checkStrokeRadius = 1.95;
     for (final ball in balls) {
       final rawRad = ball.radius * lookSize;
       final blendedRad =
