@@ -121,6 +121,16 @@ class _HomeShellState extends State<HomeShell> {
             await widget.controller.upsertCourse(edited);
           }
         },
+        onExemptWholeCourse: () async {
+          await widget.controller.exemptCourseByName(course.name);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('已将「${course.name}」设为免听，全周隐藏且刷新后保持生效'),
+              ),
+            );
+          }
+        },
         onHideOrDelete: () async {
           await widget.controller.hideOrDeleteCourse(course);
           if (mounted) {
@@ -155,6 +165,14 @@ class _HomeShellState extends State<HomeShell> {
                 widget.controller.setShowNonCurrentWeek(v),
             onStartMondayChanged: (d) =>
                 widget.controller.setSemesterStartMonday(d),
+            onUnexemptCourse: (name) async {
+              await widget.controller.unexemptCourseByName(name);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('已恢复「$name」显示')),
+                );
+              }
+            },
             onRestoreHiddenCourses: () async {
               await widget.controller.restoreHiddenCourses();
               if (mounted) {
@@ -223,23 +241,28 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ],
           ),
-          body: IndexedStack(
-            index: _tabIndex,
-            children: [
-              TodayScreen(
-                data: data,
-                config: config,
-                onSyncTap: () => _openSync(isRefresh: false),
-                onAddManualTap: _openAddCourse,
-                onCourseTap: _openCourseDetail,
-              ),
-              WeekScreen(
-                data: data,
-                config: config,
-                onCourseTap: _openCourseDetail,
-                onSyncTap: () => _openSync(isRefresh: false),
-              ),
-            ],
+          body: AnimatedSwitcher(
+            duration: MediaQuery.of(context).disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: _tabIndex == 0
+                ? TodayScreen(
+                    key: const ValueKey('tab_today'),
+                    data: data,
+                    config: config,
+                    onSyncTap: () => _openSync(isRefresh: false),
+                    onAddManualTap: _openAddCourse,
+                    onCourseTap: _openCourseDetail,
+                  )
+                : WeekScreen(
+                    key: const ValueKey('tab_week'),
+                    data: data,
+                    config: config,
+                    onCourseTap: _openCourseDetail,
+                    onSyncTap: () => _openSync(isRefresh: false),
+                  ),
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tabIndex,

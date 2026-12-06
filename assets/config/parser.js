@@ -118,6 +118,9 @@
       courseCode: '',
       credits: '',
       classCode: '',
+      courseType: '',
+      selectionStatus: '',
+      isAutoExempt: false,
     };
   }
 
@@ -228,7 +231,15 @@
         const name = codeMatch ? codeMatch[2].trim() : rawCourse;
 
         if (!name) continue;
-        summaryByName.set(name, { classCode, courseCode, hours, credits, courseType, teacher: rawTeacher });
+        summaryByName.set(name, {
+          classCode,
+          courseCode,
+          hours,
+          credits,
+          courseType,
+          selectionStatus: status,
+          teacher: rawTeacher,
+        });
 
         if (!slottedNames.has(name)) {
           unslottedCourses.push({
@@ -246,13 +257,17 @@
       }
     }
 
-    // Enrich slotted courses with courseCode / credits / classCode
+    // Enrich slotted courses with courseCode / credits / classCode / courseType (初修/重修/免听)
     for (const c of courses) {
       const meta = summaryByName.get(c.name);
       if (meta) {
         c.courseCode = meta.courseCode;
         c.credits = meta.credits;
         c.classCode = meta.classCode;
+        c.courseType = meta.courseType || '';
+        c.selectionStatus = meta.selectionStatus || '';
+        c.isAutoExempt =
+          c.courseType.includes('免听') || c.selectionStatus.includes('免听');
       }
     }
 
@@ -349,7 +364,62 @@
   /**
    * High-level WebView state probe called repeatedly by Flutter during sync.
    * Returns a JSON-serializable state object describing current progress.
+   *
+   * Version 2026.12.06.2: Stays inside `homes.action` and clicks the native
+   * `教学安排` (S203) menu item so Kingo's Referer/frame check always passes,
+   * then reads `#frmDesk -> #frame_1 -> #frmReport` in-place.
    */
+  function findNestedReportDocument(rootDoc) {
+    try {
+      const frmDesk = rootDoc.getElementById('frmDesk');
+      const deskDoc = frmDesk && frmDesk.contentDocument;
+      if (!deskDoc) return { semesterName: null, reportDoc: null, frame1Doc: null };
+
+      const frame1 = deskDoc.getElementById('frame_1');
+      const frame1Doc = frame1 && frame1.contentDocument;
+      if (!frame1Doc) return { semesterName: null, reportDoc: null, frame1Doc: null };
+
+      let semesterName = null;
+      const semSel = frame1Doc.querySelector(
+        'select[name*="xnxq"], select#sel_xnxq, select'
+      );
+      if (semSel && semSel.selectedOptions && semSel.selectedOptions[0]) {
+        const txt = semSel.selectedOptions[0].textContent.trim();
+        if (txt.includes('学年')) semesterName = txt;
+      }
+
+      const frmReport = frame1Doc.getElementById('frmReport');
+      const reportDoc = frmReport && frmReport.contentDocument;
+      return { semesterName, reportDoc, frame1Doc };
+    } catch (_) {
+      return { semesterName: null, reportDoc: null, frame1Doc: null };
+    }
+  }
+
+  function clickTeachingArrangementMenu(rootDoc) {
+    try {
+      const menuItem =
+        rootDoc.querySelector('#accordion li.menu-item[data-code="S203"]') ||
+        rootDoc.querySelector('li.menu-item[title="教学安排"]');
+      if (menuItem) {
+        menuItem.click();
+        return true;
+      }
+      // Fallback: match by visible text
+      const items = Array.from(rootDoc.querySelectorAll('li.menu-item, li, a'));
+      const byText = items.find((el) =>
+        (el.textContent || '').replace(/\s+/g, '').includes('教学安排')
+      );
+      if (byText) {
+        byText.click();
+        return true;
+      }
+    } catch (_) {
+      // Ignore click errors while DOM is settling
+    }
+    return false;
+  }
+
   function probeWebViewState(config) {
     const href = String(window.location.href || '');
     const title = String(document.title || '');
@@ -373,24 +443,79 @@
       };
     }
 
-    // 3. PC portal home (`homes.action`) -> harvest calendar metadata, then jump to timetable
+    // 3. PC portal home (`homes.action`):
+    //    (a) Read calendar from homepage.jsp once -> report CALENDAR_READY_NAVIGATE with empty url
+    //    (b) Click S203 (`教学安排`) in-page so Kingo loads #frmDesk -> #frame_1 -> #frmReport with valid Referer
+    //    (c) Poll nested #frmReport until >= 2 tables exist -> parse and return DONE
     if (href.includes(urls.pcHomeMarker || '/frame/homes.action')) {
-      const calendar = extractCalendarFromHomesDocument(document);
-      if (calendar && calendar.startMonday) {
+      // Check if report is ALREADY loaded inside #frmDesk -> #frame_1 -> #frmReport
+      const nested = findNestedReportDocument(document);
+      if (nested.reportDoc && nested.reportDoc.querySelectorAll('table').length >= 2) {
+        const parsed = parseKingoReportDocument(nested.reportDoc);
+        if (parsed.courses.length > 0 || parsed.unslottedCourses.length > 0) {
+          return {
+            stage: 'DONE',
+            semesterName:
+              nested.semesterName ||
+              (window.__GDBTU_CALENDAR__ && window.__GDBTU_CALENDAR__.semesterName) ||
+              null,
+            courses: parsed.courses,
+            unslottedCourses: parsed.unslottedCourses,
+          };
+        }
+      }
+
+      // If we haven't clicked S203 yet, first capture calendar from homepage.jsp
+      if (!window.__GDBTU_CLICKED_S203__) {
+        window.__GDBTU_HOME_TICKS__ = (window.__GDBTU_HOME_TICKS__ || 0) + 1;
+        const calendar = extractCalendarFromHomesDocument(document);
+        if (calendar && calendar.startMonday) {
+          window.__GDBTU_CALENDAR__ = calendar;
+          const clicked = clickTeachingArrangementMenu(document);
+          if (clicked) {
+            window.__GDBTU_CLICKED_S203__ = true;
+          }
+          // Return empty url so Flutter stores calendar without doing a top-level redirect!
+          return {
+            stage: 'CALENDAR_READY_NAVIGATE',
+            calendar,
+            url: '',
+          };
+        }
+
+        // Wait up to 4 ticks for homepage.jsp calendar; then click S203 anyway
+        if (window.__GDBTU_HOME_TICKS__ >= 4) {
+          if (clickTeachingArrangementMenu(document)) {
+            window.__GDBTU_CLICKED_S203__ = true;
+            return { stage: 'WAITING_REPORT', href };
+          }
+        }
         return {
-          stage: 'CALENDAR_READY_NAVIGATE',
-          calendar,
-          url: urls.pcTimetableUrl,
+          stage: 'WAITING_HOMEPAGE',
+          href,
+          fallbackUrl: '',
         };
       }
-      return {
-        stage: 'WAITING_HOMEPAGE',
-        href,
-        fallbackUrl: urls.pcTimetableUrl,
-      };
+
+      // Already clicked S203 -> wait for #frmDesk -> #frame_1 -> #frmReport to render
+      // Also ensure 个人课表 tab is active if #frmDesk loaded but #frame_1 hasn't
+      try {
+        const frmDesk = document.getElementById('frmDesk');
+        const deskDoc = frmDesk && frmDesk.contentDocument;
+        if (deskDoc && !deskDoc.getElementById('frame_1') && !window.__GDBTU_CLICKED_KB__) {
+          const kbLink = deskDoc.querySelector('a[title="个人课表"], a[href="#content_1"]');
+          if (kbLink) {
+            kbLink.click();
+            window.__GDBTU_CLICKED_KB__ = true;
+          }
+        }
+      } catch (_) {
+        // Frame still loading
+      }
+      return { stage: 'WAITING_REPORT', href };
     }
 
-    // 4. Direct timetable page (`xkjg.wdkb.jsp`) -> read #frmReport
+    // 4. Direct timetable page (`xkjg.wdkb.jsp`) fallback if user navigated there manually
     if (href.includes(urls.pcTimetableMarker || 'xkjg.wdkb.jsp')) {
       let semesterName = null;
       const semSel =
@@ -434,7 +559,7 @@
   }
 
   const api = {
-    version: '2026.12.06.1',
+    version: '2026.12.06.3',
     expandWeeks,
     parseCourseBlockHtml,
     parseKingoReportDocument,

@@ -63,7 +63,16 @@ class AppController extends ChangeNotifier {
     final mergeResult = MergeService.smartMerge(
       existing: _data.courses,
       incomingSynced: payload.courses,
+      exemptCourseNames: _data.exemptCourseNames,
     );
+
+    // Collect any newly auto-exempted courses from the school system
+    final nextExempt = {..._data.exemptCourseNames};
+    for (final c in payload.courses) {
+      if (c.isHidden) {
+        nextExempt.add(c.name);
+      }
+    }
 
     _data = _data.copyWith(
       semesterName: payload.semesterName ?? _data.semesterName,
@@ -73,6 +82,7 @@ class AppController extends ChangeNotifier {
       lastSyncedAt: DateTime.now(),
       courses: mergeResult.mergedCourses,
       unslottedCourses: payload.unslottedCourses,
+      exemptCourseNames: nextExempt.toList()..sort(),
     );
 
     await _storageService.saveTimetable(_data);
@@ -110,6 +120,30 @@ class AppController extends ChangeNotifier {
       }
     }
     _data = _data.copyWith(courses: list);
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> exemptCourseByName(String courseName) async {
+    final next = {..._data.exemptCourseNames, courseName}.toList()..sort();
+    _data = _data.copyWith(exemptCourseNames: next);
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> unexemptCourseByName(String courseName) async {
+    final next = _data.exemptCourseNames
+        .where((n) => n != courseName)
+        .toList();
+    final updatedCourses = _data.courses
+        .map((c) => c.name == courseName ? c.copyWith(isHidden: false) : c)
+        .toList();
+    _data = _data.copyWith(
+      exemptCourseNames: next,
+      courses: updatedCourses,
+    );
     await _storageService.saveTimetable(_data);
     notifyListeners();
     await _syncSideEffects();

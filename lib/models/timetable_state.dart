@@ -23,6 +23,10 @@ class TimetableData {
   final List<CourseItem> courses;
   final List<UnslottedCourse> unslottedCourses;
 
+  /// Course names marked as 免听 (exempt from attendance). All slots of these
+  /// courses stay hidden across future refreshes and receive no reminders.
+  final List<String> exemptCourseNames;
+
   // User preferences
   final bool reminderEnabled;
   final int reminderMinutesBefore;
@@ -35,12 +39,16 @@ class TimetableData {
     this.lastSyncedAt,
     required this.courses,
     this.unslottedCourses = const [],
+    this.exemptCourseNames = const [],
     this.reminderEnabled = true,
     this.reminderMinutesBefore = 15,
     this.showNonCurrentWeekInGrid = false,
   });
 
   bool get hasAnyCourses => courses.isNotEmpty || unslottedCourses.isNotEmpty;
+
+  bool isCourseHiddenOrExempt(CourseItem c) =>
+      c.isHidden || exemptCourseNames.contains(c.name);
 
   DateTime get startMondayDate {
     final parts = semesterStartMonday.split('-');
@@ -80,9 +88,18 @@ class TimetableData {
     if (week < 1 || week > totalWeeks) return const [];
     final dow = date.weekday; // 1=Mon..7=Sun
     final list = courses
-        .where((c) => !c.isHidden && c.dayOfWeek == dow && c.weeks.contains(week))
+        .where((c) =>
+            !isCourseHiddenOrExempt(c) &&
+            c.dayOfWeek == dow &&
+            c.weeks.contains(week))
         .toList()
-      ..sort((a, b) => a.startPeriod.compareTo(b.startPeriod));
+      ..sort((a, b) {
+        final p = a.startPeriod.compareTo(b.startPeriod);
+        if (p != 0) return p;
+        // Put non-retake courses ahead of retake courses on overlap
+        if (a.isRetake != b.isRetake) return a.isRetake ? 1 : -1;
+        return a.name.compareTo(b.name);
+      });
     return list;
   }
 
@@ -134,6 +151,7 @@ class TimetableData {
     DateTime? lastSyncedAt,
     List<CourseItem>? courses,
     List<UnslottedCourse>? unslottedCourses,
+    List<String>? exemptCourseNames,
     bool? reminderEnabled,
     int? reminderMinutesBefore,
     bool? showNonCurrentWeekInGrid,
@@ -145,6 +163,7 @@ class TimetableData {
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       courses: courses ?? this.courses,
       unslottedCourses: unslottedCourses ?? this.unslottedCourses,
+      exemptCourseNames: exemptCourseNames ?? this.exemptCourseNames,
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       reminderMinutesBefore:
           reminderMinutesBefore ?? this.reminderMinutesBefore,
@@ -160,6 +179,7 @@ class TimetableData {
       totalWeeks: config.semesterFallback.totalWeeks,
       courses: const [],
       unslottedCourses: const [],
+      exemptCourseNames: const [],
     );
   }
 
@@ -183,6 +203,9 @@ class TimetableData {
       unslottedCourses: ((json['unslottedCourses'] as List<dynamic>?) ?? const [])
           .map((e) => UnslottedCourse.fromJson(e as Map<String, dynamic>))
           .toList(),
+      exemptCourseNames: ((json['exemptCourseNames'] as List<dynamic>?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
       reminderEnabled: json['reminderEnabled'] as bool? ?? true,
       reminderMinutesBefore:
           (json['reminderMinutesBefore'] as num?)?.toInt() ?? 15,
@@ -198,6 +221,7 @@ class TimetableData {
         'lastSyncedAt': lastSyncedAt?.toIso8601String(),
         'courses': courses.map((e) => e.toJson()).toList(),
         'unslottedCourses': unslottedCourses.map((e) => e.toJson()).toList(),
+        'exemptCourseNames': exemptCourseNames,
         'reminderEnabled': reminderEnabled,
         'reminderMinutesBefore': reminderMinutesBefore,
         'showNonCurrentWeekInGrid': showNonCurrentWeekInGrid,

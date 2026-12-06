@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../models/app_config.dart';
 import '../../models/course.dart';
 import '../../models/timetable_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/tactile_tap.dart';
 
 class WeekScreen extends StatefulWidget {
   final TimetableData data;
@@ -26,8 +28,8 @@ class _WeekScreenState extends State<WeekScreen> {
   late PageController _pageController;
   late int _selectedWeek;
 
-  static const double _rowHeight = 62.0;
-  static const double _timeColWidth = 42.0;
+  static const double _rowHeight = 60.0;
+  static const double _timeColWidth = 38.0;
   static const _weekdays = ['', '一', '二', '三', '四', '五', '六', '日'];
 
   int get _currentRealWeek => widget.data.clampedWeekForDate(DateTime.now());
@@ -47,10 +49,11 @@ class _WeekScreenState extends State<WeekScreen> {
 
   void _jumpToWeek(int week) {
     final target = week.clamp(1, widget.data.totalWeeks);
+    HapticFeedback.selectionClick();
     setState(() => _selectedWeek = target);
     _pageController.animateToPage(
       target - 1,
-      duration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
     );
   }
@@ -68,7 +71,7 @@ class _WeekScreenState extends State<WeekScreen> {
               children: [
                 const Text(
                   '切换教学周',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 14),
                 Wrap(
@@ -96,65 +99,139 @@ class _WeekScreenState extends State<WeekScreen> {
     );
   }
 
+  void _showOverlapChooser(List<CourseItem> group) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '该时段有重叠课程',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '点选查看详情，若某门为重修免听可一键隐藏整门课',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...group.map(
+                  (c) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      c.name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      [
+                        if (c.courseType.isNotEmpty) c.courseType,
+                        c.location.isEmpty ? '地点待定' : c.location,
+                        if (c.teacher.isNotEmpty) c.teacher,
+                      ].join(' · '),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      widget.onCourseTap(c);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Compute vertical offset of the coral current-time hairline if now is within bell hours.
+  double? _currentTimeOffset(DateTime now, int maxPeriod) {
+    final nowMin = now.hour * 60 + now.minute;
+    final firstStart = widget.config.periodOf(1)?.startMinutes ?? 480;
+    final lastEnd = widget.config.periodOf(maxPeriod)?.endMinutes ?? 1270;
+    if (nowMin < firstStart || nowMin > lastEnd) return null;
+
+    for (var p = 1; p <= maxPeriod; p++) {
+      final b = widget.config.periodOf(p);
+      if (b == null) continue;
+      if (nowMin <= b.endMinutes) {
+        if (nowMin <= b.startMinutes) {
+          return (p - 1) * _rowHeight;
+        }
+        final frac =
+            (nowMin - b.startMinutes) / (b.endMinutes - b.startMinutes);
+        return (p - 1 + frac.clamp(0.0, 1.0)) * _rowHeight;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.data.hasAnyCourses) {
       return Center(
-        child: FilledButton.icon(
+        child: FilledButton(
           onPressed: widget.onSyncTap,
-          icon: const Icon(Icons.sync_rounded),
-          label: const Text('同步教务课表后查看整周网格'),
+          child: const Text('同步教务课表后查看周视图'),
         ),
       );
     }
 
-    final scheme = Theme.of(context).colorScheme;
     final isCurrent = _selectedWeek == _currentRealWeek;
 
     return Column(
       children: [
-        // Week switcher bar
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+          padding: const EdgeInsets.fromLTRB(10, 2, 12, 6),
           child: Row(
             children: [
               IconButton(
                 icon: const Icon(Icons.chevron_left_rounded),
-                onPressed:
-                    _selectedWeek > 1 ? () => _jumpToWeek(_selectedWeek - 1) : null,
+                onPressed: _selectedWeek > 1
+                    ? () => _jumpToWeek(_selectedWeek - 1)
+                    : null,
               ),
               InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: _showWeekPicker,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         '第 $_selectedWeek 周',
                         style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 6),
                       if (isCurrent)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
+                            horizontal: 7,
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
+                            color: AppColors.accentSoft(context),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '本周',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.accent(context),
                             ),
                           ),
                         ),
@@ -192,16 +269,14 @@ class _WeekScreenState extends State<WeekScreen> {
 
   Widget _buildWeekGrid(BuildContext context, int week) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
 
     final visibleCourses = widget.data.courses.where((c) {
-      if (c.isHidden) return false;
+      if (widget.data.isCourseHiddenOrExempt(c)) return false;
       if (c.weeks.contains(week)) return true;
       return widget.data.showNonCurrentWeekInGrid;
     }).toList();
 
-    // Auto-hide Sat & Sun when no visible courses fall on weekend -> wider Mon-Fri columns
     final hasWeekend = visibleCourses.any((c) => c.dayOfWeek >= 6);
     final dayCount = hasWeekend ? 7 : 5;
     final maxPeriod = visibleCourses.fold<int>(
@@ -209,22 +284,36 @@ class _WeekScreenState extends State<WeekScreen> {
       (prev, c) => c.endPeriod > prev ? c.endPeriod : prev,
     );
 
+    // Group active courses by exact slot (dayOfWeek, startPeriod) so overlapping
+    // courses render cleanly with a "+N" indicator instead of silently burying one.
+    final activeInWeek = visibleCourses.where((c) => c.weeks.contains(week)).toList();
+    final nonCurrentInWeek =
+        visibleCourses.where((c) => !c.weeks.contains(week)).toList();
+
+    final slotGroups = <String, List<CourseItem>>{};
+    for (final c in activeInWeek) {
+      final key = '${c.dayOfWeek}_${c.startPeriod}';
+      slotGroups.putIfAbsent(key, () => []).add(c);
+    }
+    for (final group in slotGroups.values) {
+      group.sort((a, b) {
+        // Prioritize primary (初修) courses over retake courses
+        if (a.isRetake != b.isRetake) return a.isRetake ? 1 : -1;
+        return a.name.compareTo(b.name);
+      });
+    }
+
     final mondayDate = widget.data.dateForWeekAndDay(week, 1);
+    final todayColIndex = (week == widget.data.weekNumberForDate(now) &&
+            now.weekday <= dayCount)
+        ? now.weekday - 1
+        : null;
+    final nowY = todayColIndex != null ? _currentTimeOffset(now, maxPeriod) : null;
 
     return Column(
       children: [
-        // Day header row
-        Container(
-          padding: const EdgeInsets.only(bottom: 6),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.06),
-              ),
-            ),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 8, 8),
           child: Row(
             children: [
               SizedBox(
@@ -234,7 +323,7 @@ class _WeekScreenState extends State<WeekScreen> {
                     '${mondayDate.month}月',
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
@@ -261,9 +350,11 @@ class _WeekScreenState extends State<WeekScreen> {
                         Text(
                           '周${_weekdays[dow]}',
                           style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isToday ? scheme.onPrimary : scheme.onSurface,
+                            fontSize: 11.5,
+                            fontWeight:
+                                isToday ? FontWeight.w600 : FontWeight.w500,
+                            color:
+                                isToday ? scheme.onPrimary : scheme.onSurface,
                           ),
                         ),
                         Text(
@@ -271,7 +362,7 @@ class _WeekScreenState extends State<WeekScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             color: isToday
-                                ? scheme.onPrimary.withValues(alpha: 0.9)
+                                ? scheme.onPrimary.withValues(alpha: 0.8)
                                 : scheme.onSurfaceVariant,
                           ),
                         ),
@@ -283,11 +374,9 @@ class _WeekScreenState extends State<WeekScreen> {
             ],
           ),
         ),
-
-        // Scrollable timetable body
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.fromLTRB(4, 0, 8, 24),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final gridWidth = constraints.maxWidth - _timeColWidth;
@@ -299,7 +388,6 @@ class _WeekScreenState extends State<WeekScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Left bell-time column
                       SizedBox(
                         width: _timeColWidth,
                         child: Column(
@@ -313,9 +401,10 @@ class _WeekScreenState extends State<WeekScreen> {
                                 children: [
                                   Text(
                                     '$p',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                   if (bell != null)
@@ -323,7 +412,8 @@ class _WeekScreenState extends State<WeekScreen> {
                                       bell.start,
                                       style: TextStyle(
                                         fontSize: 9,
-                                        color: scheme.onSurfaceVariant,
+                                        color: scheme.onSurfaceVariant
+                                            .withValues(alpha: 0.7),
                                       ),
                                     ),
                                 ],
@@ -332,50 +422,74 @@ class _WeekScreenState extends State<WeekScreen> {
                           }),
                         ),
                       ),
-
-                      // Course grid stack
                       SizedBox(
                         width: gridWidth,
                         height: totalHeight,
                         child: Stack(
+                          clipBehavior: Clip.none,
                           children: [
-                            // Subtle horizontal grid lines
+                            // Subtle horizontal period hairlines
                             ...List.generate(maxPeriod, (i) {
+                              final isBreak = i == 4 || i == 8;
                               return Positioned(
                                 top: i * _rowHeight,
                                 left: 0,
                                 right: 0,
                                 child: Divider(
                                   height: 1,
-                                  thickness: 0.6,
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.06)
-                                      : Colors.black.withValues(alpha: 0.05),
+                                  thickness: isBreak ? 1.0 : 0.6,
+                                  color: AppColors.hairline(context),
                                 ),
                               );
                             }),
 
-                            // Render non-current week courses underneath active ones
-                            ...visibleCourses
-                                .where((c) => !c.weeks.contains(week))
-                                .map(
-                                  (c) => _buildPositionedCard(
-                                    context,
-                                    c,
-                                    colWidth: colWidth,
-                                    isCurrentWeek: false,
-                                  ),
+                            // Current-time coral hairline ONLY on today's column (underneath cards so text stays crisp)
+                            if (todayColIndex != null && nowY != null)
+                              Positioned(
+                                top: nowY,
+                                left: todayColIndex * colWidth,
+                                width: colWidth,
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.accent(context),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Container(
+                                        height: 1.5,
+                                        color: AppColors.accent(context),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                            ...visibleCourses
-                                .where((c) => c.weeks.contains(week))
-                                .map(
-                                  (c) => _buildPositionedCard(
-                                    context,
-                                    c,
-                                    colWidth: colWidth,
-                                    isCurrentWeek: true,
-                                  ),
-                                ),
+                              ),
+
+                            // Non-current week ghost bubbles
+                            ...nonCurrentInWeek.map(
+                              (c) => _buildBubbleCard(
+                                context,
+                                primary: c,
+                                group: [c],
+                                colWidth: colWidth,
+                                isCurrentWeek: false,
+                              ),
+                            ),
+
+                            // Active matte Morandi soft bubbles
+                            ...slotGroups.values.map(
+                              (group) => _buildBubbleCard(
+                                context,
+                                primary: group.first,
+                                group: group,
+                                colWidth: colWidth,
+                                isCurrentWeek: true,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -390,82 +504,104 @@ class _WeekScreenState extends State<WeekScreen> {
     );
   }
 
-  Widget _buildPositionedCard(
-    BuildContext context,
-    CourseItem c, {
+  Widget _buildBubbleCard(
+    BuildContext context, {
+    required CourseItem primary,
+    required List<CourseItem> group,
     required double colWidth,
     required bool isCurrentWeek,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = CoursePalette.of(c.colorIndex);
-    final top = (c.startPeriod - 1) * _rowHeight + 2;
-    final span = (c.endPeriod - c.startPeriod + 1).clamp(1, 11);
-    final height = span * _rowHeight - 4;
-    final left = (c.dayOfWeek - 1) * colWidth + 2;
-    final width = colWidth - 4;
+    final palette = CoursePalette.of(primary.colorIndex);
+    final top = (primary.startPeriod - 1) * _rowHeight + 3;
+    final span = (primary.endPeriod - primary.startPeriod + 1).clamp(1, 11);
+    final height = span * _rowHeight - 6;
+    final left = (primary.dayOfWeek - 1) * colWidth + 2.5;
+    final width = colWidth - 5;
 
     final bgColor = isCurrentWeek
         ? (isDark ? palette.bgDark : palette.bgLight)
-        : (isDark ? const Color(0xFF1E222B) : const Color(0xFFECEFF4));
+        : AppColors.surfaceAlt(context);
     final fgColor = isCurrentWeek
         ? (isDark ? palette.fgDark : palette.fgLight)
-        : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.65);
+        : Theme.of(context)
+            .colorScheme
+            .onSurfaceVariant
+            .withValues(alpha: 0.55);
+
+    final extraCount = group.length - 1;
+    final shortRoom = primary.shortLocation;
 
     return Positioned(
       top: top,
       left: left,
       width: width,
       height: height,
-      child: GestureDetector(
-        onTap: () => widget.onCourseTap(c),
+      child: TactileTap(
+        pressedScale: 0.95,
+        onTap: () {
+          if (extraCount > 0) {
+            _showOverlapChooser(group);
+          } else {
+            widget.onCourseTap(primary);
+          }
+        },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border(
-              left: BorderSide(
-                color: isCurrentWeek ? palette.accent : Colors.grey.shade400,
-                width: 3,
-              ),
-            ),
+            borderRadius: BorderRadius.circular(15),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
             children: [
-              Text(
-                c.name,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: fgColor,
-                  height: 1.2,
-                ),
-                maxLines: span >= 3 ? 4 : 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (c.location.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Expanded(
-                  child: Text(
-                    '@${c.location}',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    primary.name,
                     style: TextStyle(
-                      fontSize: 10,
-                      color: fgColor.withValues(alpha: 0.85),
-                      height: 1.15,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: fgColor,
+                      height: 1.26,
                     ),
-                    maxLines: span >= 3 ? 3 : 2,
+                    maxLines: span >= 3 ? 4 : 3,
                     overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
-              if (!isCurrentWeek)
-                Text(
-                  '非本周',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: fgColor,
+                  if (shortRoom.isNotEmpty)
+                    Text(
+                      shortRoom,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w500,
+                        color: fgColor.withValues(alpha: 0.78),
+                        height: 1.2,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+              if (extraCount > 0)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: fgColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '+$extraCount',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: fgColor,
+                      ),
+                    ),
                   ),
                 ),
             ],

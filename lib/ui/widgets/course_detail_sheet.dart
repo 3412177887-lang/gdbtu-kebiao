@@ -8,6 +8,7 @@ class CourseDetailSheet extends StatelessWidget {
   final AppRemoteConfig config;
   final VoidCallback onEdit;
   final VoidCallback onHideOrDelete;
+  final VoidCallback? onExemptWholeCourse;
 
   const CourseDetailSheet({
     super.key,
@@ -15,6 +16,7 @@ class CourseDetailSheet extends StatelessWidget {
     required this.config,
     required this.onEdit,
     required this.onHideOrDelete,
+    this.onExemptWholeCourse,
   });
 
   static const _weekdays = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
@@ -30,15 +32,19 @@ class CourseDetailSheet extends StatelessWidget {
     final timeRange =
         config.timeRangeLabel(course.startPeriod, course.endPeriod);
 
-    final sourceLabel = course.source == CourseSource.manual
-        ? '手动添加'
-        : course.isEditedByUser
-            ? '教务同步 · 已微调'
-            : '教务同步';
+    final tags = <String>[
+      if (course.source == CourseSource.manual)
+        '手动添加'
+      else if (course.isEditedByUser)
+        '教务同步 · 已微调'
+      else
+        '教务同步',
+      if (course.courseType.isNotEmpty) course.courseType,
+    ];
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,75 +55,61 @@ class CourseDetailSheet extends StatelessWidget {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: scheme.outlineVariant,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.25),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 6,
-                  height: 44,
-                  margin: const EdgeInsets.only(top: 2, right: 12),
+            Text(
+              course.name,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              children: tags.map((tag) {
+                final isRetakeTag = tag.contains('重修') || tag.contains('补修');
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
-                    color: palette.accent,
-                    borderRadius: BorderRadius.circular(4),
+                    color: isRetakeTag
+                        ? AppColors.accentSoft(context)
+                        : (isDark ? palette.bgDark : palette.bgLight),
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        course.name,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark ? palette.bgDark : palette.bgLight,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          sourceLabel,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? palette.fgDark : palette.fgLight,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    tag,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: isRetakeTag
+                          ? AppColors.accent(context)
+                          : (isDark ? palette.fgDark : palette.fgLight),
+                    ),
                   ),
-                ),
-              ],
+                );
+              }).toList(),
             ),
             const SizedBox(height: 18),
             _infoRow(
               context,
-              Icons.schedule_rounded,
               '时间',
-              '${_weekdays[course.dayOfWeek]} · $periodLabel（$timeRange）',
+              '${_weekdays[course.dayOfWeek]} $periodLabel（$timeRange）',
             ),
             _infoRow(
               context,
-              Icons.location_on_outlined,
               '教室',
-              course.location.isEmpty ? '未填写地点' : course.location,
+              course.location.isEmpty ? '地点待定' : course.location,
             ),
             if (course.teacher.isNotEmpty)
-              _infoRow(context, Icons.person_outline_rounded, '教师', course.teacher),
+              _infoRow(context, '教师', course.teacher),
             _infoRow(
               context,
-              Icons.date_range_rounded,
               '周次',
               course.weeksText.isEmpty
                   ? CourseItem.formatWeeksLabel(course.weeks)
@@ -126,44 +118,62 @@ class CourseDetailSheet extends StatelessWidget {
             if (course.credits.isNotEmpty || course.courseCode.isNotEmpty)
               _infoRow(
                 context,
-                Icons.school_outlined,
-                '课程信息',
+                '课程',
                 [
-                  if (course.courseCode.isNotEmpty) '代码 ${course.courseCode}',
+                  if (course.courseCode.isNotEmpty) course.courseCode,
                   if (course.credits.isNotEmpty) '${course.credits} 学分',
                 ].join(' · '),
               ),
             if (course.note.isNotEmpty)
-              _infoRow(context, Icons.sticky_note_2_outlined, '备注', course.note),
-            const SizedBox(height: 20),
+              _infoRow(context, '备注', course.note),
+            const SizedBox(height: 18),
+            if (onExemptWholeCourse != null &&
+                course.source == CourseSource.synced) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onExemptWholeCourse!();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    side: BorderSide(color: AppColors.hairline(context)),
+                  ),
+                  icon: const Icon(Icons.hearing_disabled_rounded, size: 17),
+                  label: const Text('整门课设为免听（全周隐藏且不提醒）'),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: OutlinedButton(
                     onPressed: () {
                       Navigator.of(context).pop();
                       onHideOrDelete();
                     },
-                    icon: Icon(
-                      course.source == CourseSource.manual
-                          ? Icons.delete_outline_rounded
-                          : Icons.visibility_off_outlined,
-                      size: 18,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: BorderSide(color: AppColors.hairline(context)),
                     ),
-                    label: Text(
-                      course.source == CourseSource.manual ? '删除课程' : '隐藏此课',
+                    child: Text(
+                      course.source == CourseSource.manual ? '删除课程' : '仅隐藏此时段',
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: FilledButton.icon(
+                  child: FilledButton(
                     onPressed: () {
                       Navigator.of(context).pop();
                       onEdit();
                     },
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('微调 / 编辑'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('编辑微调'),
                   ),
                 ),
               ],
@@ -174,28 +184,18 @@ class CourseDetailSheet extends StatelessWidget {
     );
   }
 
-  Widget _infoRow(
-    BuildContext context,
-    IconData icon,
-    String label,
-    String value,
-  ) {
+  Widget _infoRow(BuildContext context, String label, String value) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 10),
           SizedBox(
-            width: 56,
+            width: 46,
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
-                color: scheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
             ),
           ),
           Expanded(

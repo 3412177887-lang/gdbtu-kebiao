@@ -15,6 +15,7 @@ class CourseItem {
   final String location;
   final String courseCode;
   final String credits;
+  final String courseType; // e.g. 初修 / 重修
   final String note;
   final CourseSource source;
   final bool isEditedByUser;
@@ -33,12 +34,23 @@ class CourseItem {
     required this.location,
     this.courseCode = '',
     this.credits = '',
+    this.courseType = '',
     this.note = '',
     this.source = CourseSource.synced,
     this.isEditedByUser = false,
     this.isHidden = false,
     this.colorIndex = 0,
   });
+
+  bool get isRetake => courseType.contains('重修') || courseType.contains('补修');
+
+  /// Short room label for week grid bubbles (e.g. "明辨楼302 软件体系..." -> "明辨楼302")
+  String get shortLocation {
+    final trimmed = location.trim();
+    if (trimmed.isEmpty) return '';
+    final spaceIdx = trimmed.indexOf(' ');
+    return spaceIdx > 0 ? trimmed.substring(0, spaceIdx) : trimmed;
+  }
 
   bool occursInWeek(int week) => !isHidden && weeks.contains(week);
 
@@ -75,6 +87,7 @@ class CourseItem {
     String? location,
     String? courseCode,
     String? credits,
+    String? courseType,
     String? note,
     CourseSource? source,
     bool? isEditedByUser,
@@ -93,6 +106,7 @@ class CourseItem {
       location: location ?? this.location,
       courseCode: courseCode ?? this.courseCode,
       credits: credits ?? this.credits,
+      courseType: courseType ?? this.courseType,
       note: note ?? this.note,
       source: source ?? this.source,
       isEditedByUser: isEditedByUser ?? this.isEditedByUser,
@@ -111,6 +125,7 @@ class CourseItem {
         .toSet()
         .toList()
       ..sort();
+    final isAutoExempt = json['isAutoExempt'] as bool? ?? false;
 
     return CourseItem(
       id: makeSyncedId(
@@ -130,9 +145,10 @@ class CourseItem {
       location: (json['location'] as String? ?? '').trim(),
       courseCode: (json['courseCode'] as String? ?? '').trim(),
       credits: (json['credits'] as String? ?? '').trim(),
+      courseType: (json['courseType'] as String? ?? '').trim(),
       source: CourseSource.synced,
       isEditedByUser: false,
-      isHidden: false,
+      isHidden: isAutoExempt,
       colorIndex: defaultColorIndexForName(name),
     );
   }
@@ -155,6 +171,7 @@ class CourseItem {
       location: json['location'] as String? ?? '',
       courseCode: json['courseCode'] as String? ?? '',
       credits: json['credits'] as String? ?? '',
+      courseType: json['courseType'] as String? ?? '',
       note: json['note'] as String? ?? '',
       source: (json['source'] as String?) == 'manual'
           ? CourseSource.manual
@@ -178,6 +195,7 @@ class CourseItem {
         'location': location,
         'courseCode': courseCode,
         'credits': credits,
+        'courseType': courseType,
         'note': note,
         'source': source == CourseSource.manual ? 'manual' : 'synced',
         'isEditedByUser': isEditedByUser,

@@ -34,10 +34,11 @@ class MergeService {
   /// 2. Preserves ALL manual courses (`source == CourseSource.manual`).
   /// 3. Preserves user edits / hidden flags on previously synced courses whose
   ///    stable fingerprint (`id`) still exists in the fresh sync.
-  /// 4. Detects any time/week overlaps between kept manual courses and synced courses.
+  /// 4. Ignores exempted courses (`exemptCourseNames`) during conflict checks.
   static SmartMergeResult smartMerge({
     required List<CourseItem> existing,
     required List<CourseItem> incomingSynced,
+    List<String> exemptCourseNames = const [],
   }) {
     final existingById = <String, CourseItem>{
       for (final c in existing) c.id: c,
@@ -55,19 +56,20 @@ class MergeService {
       if (prev != null &&
           prev.source == CourseSource.synced &&
           (prev.isEditedByUser || prev.isHidden)) {
-        // Keep the student's manual tweaks (e.g., temporary room change or hidden)
-        mergedSynced.add(prev);
+        mergedSynced.add(prev.copyWith(courseType: fresh.courseType));
         preservedEditedCount++;
       } else {
         mergedSynced.add(fresh);
       }
     }
 
-    // Detect conflicts between preserved manual courses and visible synced courses
+    // Detect conflicts between preserved manual courses and visible non-exempt synced courses
     final conflicts = <MergeConflict>[];
     for (final manual in manualCourses) {
       for (final synced in mergedSynced) {
-        if (synced.isHidden) continue;
+        if (synced.isHidden || exemptCourseNames.contains(synced.name)) {
+          continue;
+        }
         if (manual.dayOfWeek != synced.dayOfWeek) continue;
         final periodOverlap = manual.startPeriod <= synced.endPeriod &&
             synced.startPeriod <= manual.endPeriod;

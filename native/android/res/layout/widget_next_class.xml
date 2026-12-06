@@ -11,13 +11,8 @@
         android:id="@+id/tv_next_badge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/widget_badge_bg"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp"
         android:text="下一节课"
-        android:textColor="#FFFFFF"
+        android:textColor="#D95D39"
         android:textSize="11sp"
         android:textStyle="bold" />
 
@@ -25,13 +20,13 @@
         android:id="@+id/tv_next_title"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="7dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="2"
         android:text="广工商课表"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
+        android:textColor="#18181B"
+        android:textSize="15sp"
         android:textStyle="bold" />
 
     <TextView
@@ -41,9 +36,8 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="教室待定"
-        android:textColor="#E2ECFF"
-        android:textSize="12sp"
-        android:textStyle="bold" />
+        android:textColor="#52525B"
+        android:textSize="12sp" />
 
     <TextView
         android:id="@+id/tv_next_time"
@@ -53,6 +47,6 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="08:00 - 09:40"
-        android:textColor="#BFD7FF"
-        android:textSize="11sp" />
+        android:textColor="#8C8C94"
+        android:textSize="10.5sp" />
 </LinearLayout>

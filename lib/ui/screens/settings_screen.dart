@@ -9,6 +9,7 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<int> onReminderMinutesChanged;
   final ValueChanged<bool> onShowNonCurrentWeekChanged;
   final ValueChanged<String> onStartMondayChanged;
+  final ValueChanged<String> onUnexemptCourse;
   final VoidCallback onRestoreHiddenCourses;
   final VoidCallback onCheckRemoteConfig;
   final VoidCallback onResync;
@@ -22,6 +23,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onReminderMinutesChanged,
     required this.onShowNonCurrentWeekChanged,
     required this.onStartMondayChanged,
+    required this.onUnexemptCourse,
     required this.onRestoreHiddenCourses,
     required this.onCheckRemoteConfig,
     required this.onResync,
@@ -166,11 +168,25 @@ class SettingsScreen extends StatelessWidget {
                   value: data.showNonCurrentWeekInGrid,
                   onChanged: onShowNonCurrentWeekChanged,
                 ),
+                if (data.exemptCourseNames.isNotEmpty) ...[
+                  const Divider(height: 1),
+                  ...data.exemptCourseNames.map(
+                    (courseName) => ListTile(
+                      leading: const Icon(Icons.hearing_disabled_rounded),
+                      title: Text('免听：$courseName'),
+                      subtitle: const Text('已全周隐藏且不提醒，点右侧可恢复'),
+                      trailing: TextButton(
+                        onPressed: () => onUnexemptCourse(courseName),
+                        child: const Text('恢复'),
+                      ),
+                    ),
+                  ),
+                ],
                 if (hiddenCount > 0) ...[
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.restore_rounded),
-                    title: Text('恢复已隐藏的教务课（$hiddenCount 门）'),
+                    title: Text('恢复单次隐藏的课程（$hiddenCount 条）'),
                     onTap: onRestoreHiddenCourses,
                   ),
                 ],

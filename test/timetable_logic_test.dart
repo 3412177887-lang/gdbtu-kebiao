@@ -145,6 +145,23 @@ void main() {
       // Overlap on week 14 between manualAudit and syncedOriginal detected!
       expect(result.conflicts.length, 1);
       expect(result.conflicts.first.overlappingWeeks, [14]);
+
+      // Exempting a retake course hides it and suppresses overlap conflicts
+      final exemptResult = MergeService.smartMerge(
+        existing: [editedSynced, manualAudit],
+        incomingSynced: [syncedOriginal],
+        exemptCourseNames: const ['大学英语（三）'],
+      );
+      expect(exemptResult.conflicts, isEmpty);
+
+      final dataWithExempt = TimetableData(
+        semesterName: '2026-2027学年第一学期',
+        semesterStartMonday: '2026-08-31',
+        totalWeeks: 20,
+        courses: [syncedOriginal],
+        exemptCourseNames: const ['大学英语（三）'],
+      );
+      expect(dataWithExempt.coursesForDate(DateTime(2026, 12, 4)), isEmpty);
     });
   });
 }
