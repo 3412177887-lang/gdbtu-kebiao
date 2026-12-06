@@ -134,11 +134,11 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
         : 1 - math.pow(-2 * x + 2, 3).toDouble() / 2;
   }
 
-  /// Generates [total] evenly spaced anchor points along a classic checkmark ✓.
+  /// Generates [total] evenly spaced anchor points along a bold, crisp checkmark ✓.
   static List<Offset> _buildCheckmarkPoints(int total) {
-    const a = Offset(-5.4, 0.3);
-    const b = Offset(-1.5, -3.8);
-    const c = Offset(5.9, 4.3);
+    const a = Offset(-11.2, 0.8);
+    const b = Offset(-3.2, -7.8);
+    const c = Offset(11.6, 8.2);
     final len1 = (b - a).distance;
     final len2 = (c - b).distance;
     final totalLen = len1 + len2;
@@ -211,12 +211,11 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
       tx = _px;
       ty = _py;
     } else {
-      final halfH = widget.animationSize / 2;
-      final halfW = halfH * (_viewSize.width / math.max(1.0, _viewSize.height));
       final out =
-          lookTime.isInfinite ? 1.0 : _easeInOut((lookTime - 0.65) / 1.2);
-      tx = math.cos(_clock * widget.speed * 1.2) * halfW * 0.25 * out;
-      ty = math.sin(_clock * widget.speed * 1.2) * halfH * 0.25 * out;
+          lookTime.isInfinite ? 1.0 : _easeInOut((lookTime - 0.35) / 0.8);
+      final spinAngle = -_clock * 2.15;
+      tx = math.cos(spinAngle) * 8.2 * out;
+      ty = math.sin(spinAngle) * 8.2 * out;
     }
 
     if (!_cursorReady) {
@@ -250,18 +249,18 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
 
   void _stepPhysics(double h, double lookSize, double lookTime) {
     if (widget.completed) {
-      // Pull every metaball crisply onto the checkmark spine with organic liquid settle
+      // Pull every metaball crisply onto the bold checkmark spine
       for (var i = 0; i < _balls.length; i++) {
         final b = _balls[i];
         final target = _checkPoints[i];
-        b.fx = 58.0 * (target.dx - b.x) - 11.5 * b.vx;
-        b.fy = 58.0 * (target.dy - b.y) - 11.5 * b.vy;
+        b.fx = 72.0 * (target.dx - b.x) - 13.0 * b.vx;
+        b.fy = 72.0 * (target.dy - b.y) - 13.0 * b.vy;
         b.vx += b.fx * h;
         b.vy += b.fy * h;
         b.x += b.vx * h;
         b.y += b.vy * h;
-        b.a *= (1.0 - 8.0 * h).clamp(0.0, 1.0);
-        b.b *= (1.0 - 8.0 * h).clamp(0.0, 1.0);
+        b.a *= (1.0 - 10.0 * h).clamp(0.0, 1.0);
+        b.b *= (1.0 - 10.0 * h).clamp(0.0, 1.0);
       }
       return;
     }
@@ -270,26 +269,29 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
     const reachFactor = 1.414;
     final cursorR =
         widget.cursorBallSize * _visibleScale * lookSize * (1.0 + _pulse);
-    _phase += h * widget.speed;
+    _phase += h * 2.15; // Unified clockwise ring rotation speed
 
-    for (final ball in _balls) {
+    final count = _balls.length;
+    for (var i = 0; i < count; i++) {
+      final ball = _balls[i];
       final spread = lookTime.isInfinite
           ? 1.0
-          : _easeInOut((lookTime - ball.delay) / 1.1);
-      final t = _phase * ball.rate;
-      final angle = ball.start + t;
-      final x = math.cos(angle) * ball.reach * widget.clumpFactor * spread;
-      final y = math.sin(angle + t * ball.toggle) *
-          ball.reach *
+          : _easeInOut((lookTime - i * 0.025) / 0.65);
+      // Cohesive spinning liquid ring with subtle organic wave & speed bunching
+      final baseTheta = (i / count) * math.pi * 2;
+      final theta = baseTheta - _phase + 0.16 * math.sin(_phase * 1.4 + baseTheta * 2);
+      final ringR = (8.2 + 1.15 * math.sin(_phase * 1.8 + baseTheta * 3)) *
           widget.clumpFactor *
           spread;
+      final x = math.cos(theta) * ringR;
+      final y = math.sin(theta) * ringR;
 
       ball.avx = ((x - ball.ax) / h).clamp(-40.0, 40.0);
       ball.avy = ((y - ball.ay) / h).clamp(-40.0, 40.0);
       ball.ax = x;
       ball.ay = y;
-      ball.fx = 20 * (x - ball.x) - 5.4 * (ball.vx - ball.avx);
-      ball.fy = 20 * (y - ball.y) - 5.4 * (ball.vy - ball.avy);
+      ball.fx = 26 * (x - ball.x) - 6.2 * (ball.vx - ball.avx);
+      ball.fy = 26 * (y - ball.y) - 6.2 * (ball.vy - ball.avy);
     }
 
     for (var i = 0; i < _balls.length; i++) {
@@ -540,7 +542,7 @@ class _MetaBallsPainter extends CustomPainter {
       ..color = Colors.white
       ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, blurSigma);
 
-    const checkStrokeRadius = 1.25;
+    const checkStrokeRadius = 1.65;
     for (final ball in balls) {
       final rawRad = ball.radius * lookSize;
       final blendedRad =
