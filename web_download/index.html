@@ -24,9 +24,8 @@
       --muted-2: rgba(237, 237, 237, 0.38);
       --accent: #38bdf8;
       --emerald: #10b981;
-      --blue: #3b82f6;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     }
 
     * {
@@ -57,19 +56,46 @@
       color: #ffffff;
     }
 
-    /* Animated Aurora Backdrop matching arousx.fun */
-    #aurora-canvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 74vh;
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.92;
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
-    /* Subtle coordinate grid matching arousx.fun lower section */
+    /* Exact arousx.fun fixed full-viewport WebGL2 Aurora container + vertical gradient scrim */
+    .aurora-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background: #050508;
+    }
+
+    #aurora-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .aurora-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.2) 0%,
+        rgba(5, 5, 8, 0.55) 55%,
+        #050508 100%
+      );
+    }
+
+    /* Subtle coordinate grid matching arousx.fun */
     .coord-grid {
       position: fixed;
       inset: 0;
@@ -79,8 +105,18 @@
         linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
       background-size: 48px 48px;
-      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.4) 30%, rgba(0,0,0,0.85) 65%, rgba(0,0,0,0.35) 100%);
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.4) 30%, rgba(0,0,0,0.85) 65%, rgba(0,0,0,0.35) 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 32%, rgba(0, 0, 0, 0.85) 68%, rgba(0, 0, 0, 0.35) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 32%, rgba(0, 0, 0, 0.85) 68%, rgba(0, 0, 0, 0.35) 100%);
+    }
+
+    /* Click spark overlay matching arousx.fun */
+    #spark-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 95;
     }
 
     .page-wrap {
@@ -88,7 +124,7 @@
       z-index: 1;
     }
 
-    /* Top WeChat/QQ in-app browser banner (hidden by default) */
+    /* Top WeChat/QQ in-app browser banner */
     .wechat-banner {
       display: none;
       background: rgba(56, 189, 248, 0.12);
@@ -204,23 +240,23 @@
 
     /* Hero Section */
     .hero {
-      padding: 72px 0 56px;
+      padding: 56px 0 44px;
       display: grid;
-      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-      gap: 48px;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 40px;
       align-items: center;
-      min-height: calc(100vh - 96px);
+      min-height: calc(100svh - 92px);
     }
 
     .eyebrow {
       font-family: var(--mono);
       font-size: 12.5px;
       letter-spacing: 0.04em;
-      color: var(--muted);
+      color: #a1a1a6;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 32px;
+      margin-bottom: 10px;
     }
 
     .status-dot {
@@ -231,88 +267,41 @@
       box-shadow: 0 0 10px rgba(16, 185, 129, 0.75);
     }
 
-    /* CAD wireframe title motif matching arousx.fun's "A · 91 x 93" */
-    .hero-mark-row {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 2px;
-      margin-bottom: 14px;
+    /* Exact arousx.fun interactive wireframe typography stack */
+    .wireframe-stack {
+      margin-left: -4%;
+      width: 104%;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
-    .cad-char {
+    .wf-box {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 82px;
-      height: 82px;
-      margin-right: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.42);
-      background: rgba(255, 255, 255, 0.025);
-      font-size: 56px;
-      font-weight: 800;
-      line-height: 1;
-      color: transparent;
-      -webkit-text-stroke: 1.6px rgba(255, 255, 255, 0.92);
-      letter-spacing: -0.02em;
-      flex-shrink: 0;
+      width: 100%;
+      touch-action: none;
     }
 
-    .cad-char::before {
-      content: "广 · 82 x 82";
-      position: absolute;
-      top: -21px;
-      left: 0;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 400;
-      color: rgba(237, 237, 237, 0.5);
-      -webkit-text-stroke: 0;
-      letter-spacing: 0.03em;
-      white-space: nowrap;
+    .wf-box-main {
+      height: 134px;
     }
 
-    .cad-char::after {
-      content: "";
-      position: absolute;
-      inset: 5px;
-      border: 1px dashed rgba(255, 255, 255, 0.24);
-      pointer-events: none;
+    .wf-box-sub {
+      height: 74px;
+      margin-top: -12px;
     }
 
-    .cad-handle {
-      position: absolute;
-      width: 5px;
-      height: 5px;
-      background: #ffffff;
-    }
-    .cad-handle.tl { top: -3px; left: -3px; }
-    .cad-handle.tr { top: -3px; right: -3px; }
-    .cad-handle.bl { bottom: -3px; left: -3px; }
-    .cad-handle.br { bottom: -3px; right: -3px; }
-
-    .hero-title-rest {
-      font-size: clamp(46px, 6.2vw, 66px);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.08;
-      color: #ffffff;
-    }
-
-    .hero-subtitle {
-      font-size: clamp(22px, 3vw, 30px);
-      font-weight: 400;
-      color: rgba(244, 244, 245, 0.9);
-      letter-spacing: -0.01em;
-      margin-bottom: 18px;
+    .wf-box canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .hero-desc {
       font-size: 15px;
       line-height: 1.75;
-      color: var(--muted);
+      color: #a1a1a6;
       max-width: 520px;
+      margin-top: 12px;
       margin-bottom: 28px;
     }
 
@@ -330,8 +319,8 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      height: 48px;
-      padding: 0 24px;
+      height: 46px;
+      padding: 0 22px;
       border-radius: 12px;
       background: #f4f4f5;
       color: #09090b;
@@ -366,7 +355,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      height: 48px;
+      height: 46px;
       padding: 0 20px;
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.045);
@@ -388,21 +377,16 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 16px;
+      gap: 8px 14px;
       font-family: var(--mono);
       font-size: 12px;
       color: var(--muted-2);
-    }
-    .spec-strip span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
     }
     .spec-sep {
       opacity: 0.4;
     }
 
-    /* Right Interactive Showcase Card matching arousx.fun's tilted right frame */
+    /* Right Interactive Showcase Card matching arousx.fun */
     .showcase-wrap {
       position: relative;
       display: flex;
@@ -414,9 +398,9 @@
       position: relative;
       width: 100%;
       max-width: 400px;
-      padding: 22px;
+      padding: 20px 20px 16px;
       border-radius: 26px;
-      background: linear-gradient(155deg, rgba(24, 24, 38, 0.78), rgba(11, 12, 18, 0.92));
+      background: linear-gradient(155deg, rgba(24, 24, 38, 0.76), rgba(11, 12, 18, 0.92));
       border: 1px solid rgba(255, 255, 255, 0.11);
       box-shadow:
         0 28px 70px rgba(0, 0, 0, 0.65),
@@ -457,14 +441,14 @@
       color: rgba(237, 237, 237, 0.45);
     }
 
-    /* Mini Live App Screen inside Showcase Card */
+    /* Mini Live App Screen */
     .phone-screen {
       position: relative;
       border-radius: 20px;
       background: #0d111a;
       border: 1px solid rgba(255, 255, 255, 0.09);
       overflow: hidden;
-      min-height: 446px;
+      min-height: 444px;
       display: flex;
       flex-direction: column;
     }
@@ -522,7 +506,6 @@
       margin-top: 2px;
     }
 
-    /* Interactive Rubber Segment inside phone preview */
     .mini-rubber {
       position: relative;
       display: grid;
@@ -563,7 +546,6 @@
       color: #18181b;
     }
 
-    /* Dynamic Course Hero Card inside phone preview */
     .mini-hero-card {
       border-radius: 16px;
       padding: 15px;
@@ -643,16 +625,11 @@
       color: rgba(248, 250, 252, 0.56);
     }
 
-    /* Mini Week Grid preview */
-    .mini-grid-wrap {
-      display: none;
-    }
-    .mini-grid-wrap.active {
-      display: block;
-    }
+    .mini-grid-wrap,
     .mini-today-wrap {
       display: none;
     }
+    .mini-grid-wrap.active,
     .mini-today-wrap.active {
       display: block;
     }
@@ -694,7 +671,6 @@
       font-size: 8.5px;
     }
 
-    /* Phone bottom M3 nav bar */
     .phone-nav {
       position: relative;
       z-index: 2;
@@ -725,7 +701,7 @@
     .scroll-cue {
       display: flex;
       justify-content: center;
-      padding-bottom: 36px;
+      padding-bottom: 34px;
     }
     .scroll-cue a {
       font-size: 13px;
@@ -740,7 +716,7 @@
       color: var(--text);
     }
 
-    /* Section Header matching arousx.fun's "01 · Masonry Directory" */
+    /* Section Header */
     .section {
       padding: 56px 0;
     }
@@ -774,7 +750,7 @@
       color: var(--muted);
     }
 
-    /* Feature Bento Cards matching arousx.fun dark surface aesthetic */
+    /* Feature Bento Cards */
     .feature-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -913,7 +889,7 @@
       color: var(--accent);
     }
 
-    /* Footer matching arousx.fun exact 3-column mono bar */
+    /* Footer */
     footer {
       margin-top: 40px;
       border-top: 1px solid var(--border);
@@ -945,7 +921,7 @@
     .footer-center { justify-self: center; }
     .footer-right { justify-self: end; }
 
-    /* Modal (QR & WeChat Guide) */
+    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1015,7 +991,6 @@
       margin-bottom: 16px;
     }
 
-    /* Toast */
     .toast {
       position: fixed;
       left: 50%;
@@ -1040,13 +1015,12 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Responsive */
     @media (max-width: 900px) {
       .hero {
         grid-template-columns: 1fr;
-        padding: 46px 0 36px;
+        padding: 36px 0 32px;
         min-height: auto;
-        gap: 36px;
+        gap: 32px;
       }
       .showcase-card {
         transform: none;
@@ -1070,22 +1044,19 @@
         height: 54px;
         padding: 0 8px 0 14px;
       }
-      .nav-back span {
-        display: none;
-      }
+      .nav-back span,
       .nav-brand-badge {
         display: none;
       }
       .container {
         padding: 0 18px;
       }
-      .cad-char {
-        width: 64px;
-        height: 64px;
-        font-size: 42px;
+      .wf-box-main {
+        height: 98px;
       }
-      .cad-char::before {
-        content: "广 · 64 x 64";
+      .wf-box-sub {
+        height: 56px;
+        margin-top: -8px;
       }
       .cta-row {
         flex-direction: column;
@@ -1103,16 +1074,19 @@
   </style>
 </head>
 <body>
-  <canvas id="aurora-canvas" aria-hidden="true"></canvas>
+  <!-- Exact arousx.fun WebGL2 Aurora backdrop -->
+  <div class="aurora-layer" aria-hidden="true">
+    <canvas id="aurora-canvas"></canvas>
+    <div class="aurora-scrim"></div>
+  </div>
   <div class="coord-grid" aria-hidden="true"></div>
+  <canvas id="spark-canvas" aria-hidden="true"></canvas>
 
   <div class="page-wrap">
-    <!-- Auto-shown only in WeChat / QQ in-app browsers -->
     <div id="wechat-banner" class="wechat-banner">
       检测到微信 / QQ 内置浏览器：请点击右上角 <strong>⋯</strong> 选择 <strong>「在浏览器中打开」</strong> 以正常下载 APK 安装包
     </div>
 
-    <!-- Floating Glass Navbar matching arousx.fun -->
     <div class="nav-shell">
       <header class="navbar">
         <a class="nav-back" href="https://arousx.fun/">
@@ -1138,7 +1112,6 @@
     </div>
 
     <main id="top" class="container">
-      <!-- Two-Column Hero -->
       <section class="hero">
         <div>
           <div class="eyebrow">
@@ -1146,18 +1119,15 @@
             <span id="eyebrow-meta">GDBTU Timetable · v1.0.0 · 2026</span>
           </div>
 
-          <div class="hero-mark-row">
-            <span class="cad-char" aria-hidden="true">
-              广
-              <i class="cad-handle tl"></i>
-              <i class="cad-handle tr"></i>
-              <i class="cad-handle bl"></i>
-              <i class="cad-handle br"></i>
-            </span>
-            <h1 class="hero-title-rest">工商课表</h1>
+          <h1 class="sr-only">广工商课表 离线极速课表</h1>
+          <div class="wireframe-stack">
+            <div id="wf-title" class="wf-box wf-box-main" aria-hidden="true">
+              <canvas></canvas>
+            </div>
+            <div id="wf-subtitle" class="wf-box wf-box-sub" aria-hidden="true">
+              <canvas></canvas>
+            </div>
           </div>
-
-          <div class="hero-subtitle">离线极速课表 · 桌面小组件</div>
 
           <p class="hero-desc">
             专为广东工商职业技术大学定制。首次登录学校官方统一身份认证即可自动同步整学期课表与校历，数据 100% 存在本机，不上传账号密码，断网照样一秒打开今日课程。
@@ -1187,7 +1157,6 @@
           </div>
         </div>
 
-        <!-- Right Interactive App Showcase Card -->
         <div class="showcase-wrap">
           <div class="showcase-card">
             <div class="phone-screen" aria-label="广工商课表交互预览">
@@ -1199,7 +1168,6 @@
               </div>
 
               <div class="phone-body">
-                <!-- Today View -->
                 <div id="preview-today" class="mini-today-wrap active">
                   <div class="phone-head-row">
                     <div>
@@ -1242,7 +1210,6 @@
                   </div>
                 </div>
 
-                <!-- Week Bubble Grid View -->
                 <div id="preview-week" class="mini-grid-wrap">
                   <div class="phone-head-row" style="margin-bottom:10px">
                     <div>
@@ -1304,7 +1271,6 @@
         <a href="#features">向下滑动查看功能与安装指引 ↓</a>
       </div>
 
-      <!-- 01 · Core Features -->
       <section id="features" class="section">
         <div class="section-head">
           <div>
@@ -1349,7 +1315,6 @@
         </div>
       </section>
 
-      <!-- 02 · Install Guide & Release Info -->
       <section id="install" class="section">
         <div class="section-head">
           <div>
@@ -1399,7 +1364,6 @@
       </section>
     </main>
 
-    <!-- Exact 3-column monospace footer matching arousx.fun -->
     <footer>
       <div class="footer-inner">
         <div class="footer-left">ArousX © 2026</div>
@@ -1448,61 +1412,927 @@
 
   <script>
     (() => {
-      // 1. Subtle Aurora Top Canvas matching arousx.fun atmosphere
-      const canvas = document.getElementById('aurora-canvas');
-      const ctx = canvas.getContext('2d');
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let width = 0, height = 0, startTs = performance.now();
+      // =========================================================================
+      // 1. EXACT arousx.fun WebGL2 Aurora Engine (ported directly from main site)
+      // =========================================================================
+      function mountAurora(canvas, cfg) {
+        const MAX_STOPS = 5;
+        const MAX_LAYERS = 3;
+        const INTRO_SECONDS = 2.4;
 
-      function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        width = window.innerWidth;
-        height = Math.max(420, Math.floor(window.innerHeight * 0.74));
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
+        const VERT = `#version 300 es
+in vec2 aPosition;
+void main() {
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}`;
 
-      function drawAurora(now) {
-        const t = (now - startTs) * 0.00045;
-        ctx.clearRect(0, 0, width, height);
+        const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform vec3 uStops[${MAX_STOPS}];
+uniform int uStopCount;
+uniform float uAmplitude;
+uniform float uBlend;
+uniform float uHeight;
+uniform float uScale;
+uniform float uGlow;
+uniform float uBrightness;
+uniform int uLayers;
+uniform float uFlip;
+uniform vec3 uPointer;
+uniform float uReveal;
+uniform float uOpacity;
+uniform float uLightMode;
+out vec4 outColor;
 
-        const ribbons = [
-          { x: 0.16 + Math.sin(t * 0.9) * 0.06, r: 0.42, color: 'rgba(109, 40, 217, 0.34)' },
-          { x: 0.46 + Math.cos(t * 0.75) * 0.08, r: 0.48, color: 'rgba(16, 185, 129, 0.28)' },
-          { x: 0.78 + Math.sin(t * 0.6 + 1.4) * 0.07, r: 0.44, color: 'rgba(56, 189, 248, 0.26)' },
-          { x: 0.62 + Math.cos(t * 1.05 + 2.2) * 0.05, r: 0.34, color: 'rgba(59, 130, 246, 0.22)' }
-        ];
+vec3 permute(vec3 x) {
+  return mod(((x * 34.0) + 1.0) * x, 289.0);
+}
 
-        ctx.globalCompositeOperation = 'lighter';
-        for (const rb of ribbons) {
-          const cx = width * rb.x;
-          const cy = height * 0.04;
-          const rad = Math.max(width, height) * rb.r;
-          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-          g.addColorStop(0, rb.color);
-          g.addColorStop(0.55, rb.color.replace(/0\.\d+\)/, '0.08)'));
-          g.addColorStop(1, 'rgba(5, 5, 8, 0)');
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, width, height);
+float snoise(vec2 v) {
+  const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+  vec2 i = floor(v + dot(v, C.yy));
+  vec2 x0 = v - i + dot(i, C.xx);
+  vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec4 x12 = x0.xyxy + C.xxzz;
+  x12.xy -= i1;
+  i = mod(i, 289.0);
+  vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+  vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
+  m = m * m;
+  m = m * m;
+  vec3 x = 2.0 * fract(p * C.www) - 1.0;
+  vec3 h = abs(x) - 0.5;
+  vec3 ox = floor(x + 0.5);
+  vec3 a0 = x - ox;
+  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+  vec3 g;
+  g.x = a0.x * x0.x + h.x * x0.y;
+  g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+  return 130.0 * dot(m, g);
+}
+
+float smootherstep(float edge0, float edge1, float x) {
+  float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+vec3 oklabToLinear(vec3 c) {
+  float l = c.x + 0.3963377774 * c.y + 0.2158037573 * c.z;
+  float m = c.x - 0.1055613458 * c.y - 0.0638541728 * c.z;
+  float s = c.x - 0.0894841775 * c.y - 1.2914855480 * c.z;
+  l = l * l * l;
+  m = m * m * m;
+  s = s * s * s;
+  return vec3(
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+  );
+}
+
+vec3 toSrgb(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+vec3 ramp(float t) {
+  float x = clamp(t, 0.0, 1.0) * float(uStopCount - 1);
+  int i = int(min(floor(x), float(uStopCount - 2)));
+  float f = x - float(i);
+  f = f * f * (3.0 - 2.0 * f);
+  vec3 lch = mix(uStops[i], uStops[i + 1], f);
+  lch.x = mix(lch.x, min(lch.x, 0.7), uLightMode);
+  return toSrgb(oklabToLinear(vec3(lch.x, lch.y * cos(lch.z), lch.y * sin(lch.z))));
+}
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+void main() {
+  vec2 frag = gl_FragCoord.xy;
+  float y = 1.0 - frag.y / uResolution.y;
+  y = mix(y, 1.0 - y, uFlip);
+  float u = frag.x / uResolution.x;
+  float X = (frag.x - uResolution.x * 0.5) / uResolution.y;
+  float t = uTime;
+  float reach = uPointer.z * exp(-pow((X - uPointer.x) / 0.38, 2.0));
+
+  vec3 glow = vec3(0.0);
+  float cover = 0.0;
+  for (int k = 0; k < ${MAX_LAYERS}; k++) {
+    if (k >= uLayers) break;
+    float layer = float(k);
+    float seed = layer * 13.7;
+    float pace = t * (1.0 - layer * 0.18);
+    float warp = snoise(vec2(X * 0.45 * uScale + pace * 0.02 + seed, pace * 0.05 + seed));
+    float wave = snoise(vec2(X * 0.75 * uScale + warp * 0.35 - pace * 0.03 + seed, pace * 0.07 - seed)) * 0.72
+      + snoise(vec2(X * 1.6 * uScale + warp * 0.5 + pace * 0.04 - seed, pace * 0.1 + seed * 0.5)) * 0.28;
+    float hem = uHeight + layer * 0.07 + wave * 0.15 * uAmplitude;
+    hem += reach * 0.08 * (layer < 0.5 ? 1.0 : 0.4);
+    hem = mix(-0.25, hem, uReveal);
+
+    float soft = (0.04 + uBlend * 0.16) * (1.0 + layer * 0.9);
+    float rise = hem - y;
+    float low = -soft - uGlow * 0.14;
+    float high = 0.26 + soft * 0.6;
+    float body = pow(smootherstep(low, high, rise), 1.5 + uGlow * 0.6);
+    float lobes = 0.86 + 0.14 * snoise(vec2(X * 0.9 * uScale - pace * 0.025 + seed, y * 0.3 + pace * 0.04));
+    float alpha = body * lobes * (layer < 0.5 ? 1.0 : 0.32 / layer);
+    alpha = clamp(alpha * (1.0 + reach * 0.25 * smootherstep(0.9, 0.0, abs(y - hem))), 0.0, 1.0);
+
+    vec3 tint = ramp(u + 0.05 * sin(pace * 0.08 + layer * 2.3) + layer * 0.1 + max(rise, 0.0) * 0.05);
+    glow = 1.0 - (1.0 - glow) * (1.0 - tint * alpha);
+    cover = 1.0 - (1.0 - cover) * (1.0 - alpha);
+  }
+
+  float fade = smootherstep(0.0, 0.7, uReveal) * uOpacity;
+  float strength = clamp(uBrightness, 0.0, 2.0);
+  glow *= fade * min(strength, 1.0);
+  cover *= fade * min(strength, 1.0);
+  glow = 1.0 - pow(1.0 - glow, vec3(max(strength, 1.0)));
+  float dither = (hash(frag) - 0.5) / 255.0;
+  outColor = vec4(glow + dither, clamp(cover + dither, 0.0, 1.0));
+}`;
+
+        const gl = canvas.getContext('webgl2', {
+          alpha: true,
+          premultipliedAlpha: true,
+          antialias: false,
+          depth: false,
+          stencil: false
+        });
+        if (!gl) return;
+
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          if (!sh) return null;
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            gl.deleteShader(sh);
+            return null;
+          }
+          return sh;
+        };
+
+        const vs = compile(gl.VERTEX_SHADER, VERT);
+        const fs = compile(gl.FRAGMENT_SHADER, FRAG);
+        const prog = gl.createProgram();
+        if (!vs || !fs || !prog) return;
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.bindAttribLocation(prog, 0, 'aPosition');
+        gl.linkProgram(prog);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+
+        const uniforms = {};
+        const count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < count; i++) {
+          const info = gl.getActiveUniform(prog, i);
+          if (info) uniforms[info.name.replace('[0]', '')] = gl.getUniformLocation(prog, info.name);
         }
 
-        // Smooth fade into #050508
-        ctx.globalCompositeOperation = 'source-over';
-        const fade = ctx.createLinearGradient(0, height * 0.45, 0, height);
-        fade.addColorStop(0, 'rgba(5, 5, 8, 0)');
-        fade.addColorStop(1, '#050508');
-        ctx.fillStyle = fade;
-        ctx.fillRect(0, height * 0.45, width, height * 0.55);
+        const buf = gl.createBuffer();
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-        if (!reduceMotion) requestAnimationFrame(drawAurora);
+        const colorCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const parseRgb = (hex) => {
+          colorCtx.clearRect(0, 0, 1, 1);
+          colorCtx.fillStyle = '#ffffff';
+          colorCtx.fillStyle = hex;
+          colorCtx.fillRect(0, 0, 1, 1);
+          const [r, g, b] = colorCtx.getImageData(0, 0, 1, 1).data;
+          return [r / 255, g / 255, b / 255];
+        };
+
+        const rgbToOklch = (rgb) => {
+          const [r, g, b] = rgb.map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+          const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+          const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+          const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+          const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+          const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+          const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+          return [L, Math.hypot(A, B), Math.atan2(B, A)];
+        };
+
+        const unwrapHues = (stops) => {
+          const first = stops.findIndex(s => s[1] > 0.02);
+          let prev = first === -1 ? 0 : stops[first][2];
+          return stops.map(s => {
+            let h = s[1] > 0.02 ? s[2] : prev;
+            while (h - prev > Math.PI) h -= Math.PI * 2;
+            while (h - prev < -Math.PI) h += Math.PI * 2;
+            prev = h;
+            return [s[0], s[1], h];
+          });
+        };
+
+        const stopsArray = new Float32Array(MAX_STOPS * 3);
+        unwrapHues(cfg.colorStops.map(c => rgbToOklch(parseRgb(c)))).forEach((v, idx) => {
+          stopsArray.set(v, idx * 3);
+        });
+
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const st = { clock: 0, reveal: cfg.intro && !reduceMotion ? 0 : 1 };
+        let lastTs = 0;
+
+        const resize = () => {
+          const dpr = cfg.dpr || Math.min(window.devicePixelRatio || 1, 1.5);
+          canvas.width = Math.max(1, Math.round(window.innerWidth * dpr));
+          canvas.height = Math.max(1, Math.round(window.innerHeight * dpr));
+        };
+        resize();
+        window.addEventListener('resize', resize, { passive: true });
+
+        const render = () => {
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.useProgram(prog);
+          gl.bindVertexArray(vao);
+          gl.uniform2f(uniforms.uResolution, canvas.width, canvas.height);
+          gl.uniform1f(uniforms.uTime, st.clock);
+          gl.uniform3fv(uniforms.uStops, stopsArray);
+          gl.uniform1i(uniforms.uStopCount, cfg.colorStops.length);
+          gl.uniform1f(uniforms.uAmplitude, cfg.amplitude);
+          gl.uniform1f(uniforms.uBlend, cfg.blend);
+          gl.uniform1f(uniforms.uHeight, cfg.height);
+          gl.uniform1f(uniforms.uScale, cfg.scale);
+          gl.uniform1f(uniforms.uGlow, cfg.glow);
+          gl.uniform1f(uniforms.uBrightness, cfg.brightness);
+          gl.uniform1i(uniforms.uLayers, cfg.layers);
+          gl.uniform1f(uniforms.uFlip, 0);
+          gl.uniform3f(uniforms.uPointer, 0, 0.5, 0);
+          gl.uniform1f(uniforms.uReveal, 1 - Math.pow(1 - st.reveal, 3));
+          gl.uniform1f(uniforms.uOpacity, cfg.opacity);
+          gl.uniform1f(uniforms.uLightMode, 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
+
+        const tick = (ts) => {
+          if (document.hidden) {
+            lastTs = 0;
+            requestAnimationFrame(tick);
+            return;
+          }
+          const dt = lastTs ? Math.min(0.05, Math.max(0.0005, (ts - lastTs) / 1000)) : 1 / 60;
+          lastTs = ts;
+          if (!reduceMotion) {
+            st.clock += dt * cfg.speed;
+            if (st.reveal < 1) st.reveal = Math.min(1, st.reveal + dt / INTRO_SECONDS);
+          }
+          render();
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
       }
 
-      resize();
-      window.addEventListener('resize', resize);
-      drawAurora(startTs);
+      // Exact main-site parameters: colorStops=['#5227FF','#7cff67','#38bdf8'], amplitude=1.1, blend=0.55, speed=0.9, opacity=0.75, layers=1
+      mountAurora(document.getElementById('aurora-canvas'), {
+        colorStops: ['#5227FF', '#7cff67', '#38bdf8'],
+        amplitude: 1.1,
+        blend: 0.55,
+        speed: 0.9,
+        height: 0.45,
+        scale: 1,
+        glow: 0.6,
+        brightness: 1,
+        layers: 1,
+        opacity: 0.75,
+        intro: true,
+        dpr: 0.4
+      });
 
-      // 2. Interactive Live Phone Preview (Today/Tomorrow & Today/Week)
+      // =========================================================================
+      // 2. EXACT arousx.fun Interactive CAD Wireframe Text Engine (Ar component)
+      // =========================================================================
+      function mountWireframeText(container, opts) {
+        const canvas = container.querySelector('canvas');
+        const ctx = canvas.getContext('2d');
+        const scratch = document.createElement('canvas');
+        const sctx = scratch.getContext('2d');
+        if (!ctx || !sctx) return;
+
+        const cfg = Object.assign({
+          text: '广工商课表',
+          fontFamily: "'Plus Jakarta Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+          fontWeight: 700,
+          fontSize: 108,
+          letterSpacing: 0.01,
+          color: '#ffffff',
+          accentColor: '#ffffff',
+          align: 'left',
+          dashLength: 4,
+          dashGap: 2,
+          strokeWidth: 1.5,
+          lineStyle: 'dashed',
+          reveal: 'letter',
+          specks: 15,
+          selection: true,
+          labels: true,
+          draggable: true,
+          bounce: 0.4,
+          sweep: true,
+          speed: 1,
+          clickKick: true
+        }, opts);
+
+        const MONO = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        const SPRING_K = 320;
+        const WAVE_DECAY = 0.62;
+        const damp = (cur, target, dt, tau) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
+        const clamp01 = (v) => Math.min(1, Math.max(0, Number(v) || 0));
+        const hash = (...nums) => {
+          let h = 0x811c9dc5;
+          for (const n of nums) {
+            h = Math.imul(h ^ (n | 0), 16777619);
+            h ^= h >>> 13;
+            h = Math.imul(h, 0x5bd1e995);
+            h ^= h >>> 15;
+          }
+          return (h >>> 0) / 4294967296;
+        };
+        const fmtDelta = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
+
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let W = 1, H = 1, dpr = 1;
+        let rafId = 0, timerId = 0, lastTs = performance.now();
+        let visible = true, dirtySize = true, layoutKey = '', layout = null;
+        let glyphs = [];
+        let sweepClock = 0, timeClock = 0, hadFocus = false;
+        let dragIdx = -1, curCursor = '';
+        let kicks = [];
+        const downInfo = { x: 0, y: 0, time: 0, index: -1 };
+        const pointer = { x: 0, y: 0, inside: false };
+        const dragOrigin = { x: 0, y: 0 };
+        const smoothPtr = { x: 0, y: 0 };
+        const box = { x1: 0, y1: 0, x2: 0, y2: 0, alpha: 0, index: -1 };
+
+        const fontStr = (size) => `${cfg.fontWeight} ${size}px ${cfg.fontFamily}`;
+        const setFont = (c, size) => {
+          c.font = fontStr(size);
+          if ('letterSpacing' in c) c.letterSpacing = `${cfg.letterSpacing * size}px`;
+          c.textAlign = 'left';
+          c.textBaseline = 'alphabetic';
+        };
+
+        const rasterGlyph = (metrics, g, dashed) => {
+          const pad = Math.ceil(cfg.strokeWidth * 2 + 4);
+          const left = g.box.x1 - pad;
+          const top = g.box.y1 - pad;
+          const bw = g.box.x2 - g.box.x1 + pad * 2;
+          const bh = g.box.y2 - g.box.y1 + pad * 2;
+          const off = document.createElement('canvas');
+          off.width = Math.max(1, Math.ceil(bw * dpr));
+          off.height = Math.max(1, Math.ceil(bh * dpr));
+          const oc = off.getContext('2d');
+          if (oc) {
+            oc.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
+            setFont(oc, metrics.size);
+            if (dashed) {
+              oc.lineJoin = 'round';
+              oc.lineWidth = cfg.strokeWidth * 2;
+              oc.lineCap = 'butt';
+              oc.strokeStyle = cfg.color;
+              if (cfg.lineStyle !== 'solid') {
+                oc.setLineDash([Math.max(1, cfg.dashLength), Math.max(1, cfg.dashGap)]);
+              }
+              oc.strokeText(g.char, g.x, metrics.baseline);
+              oc.setLineDash([]);
+              oc.globalCompositeOperation = 'destination-out';
+              oc.fillStyle = '#000000';
+              oc.fillText(g.char, g.x, metrics.baseline);
+              oc.globalCompositeOperation = 'source-over';
+            } else {
+              oc.fillStyle = cfg.color;
+              oc.fillText(g.char, g.x, metrics.baseline);
+            }
+          }
+          return { image: off, left, top };
+        };
+
+        const buildLayout = () => {
+          const key = [cfg.text, cfg.fontSize, cfg.align, W, H, dpr].join('|');
+          if (key === layoutKey && layout) return layout;
+          layoutKey = key;
+
+          setFont(sctx, cfg.fontSize);
+          let m = sctx.measureText(cfg.text);
+          const maxH = cfg.labels ? Math.max(H * 0.5, H - 42) : H * 0.66;
+          const scale = Math.min(
+            1,
+            (W * 0.92) / Math.max(m.actualBoundingBoxLeft + m.actualBoundingBoxRight, 1),
+            maxH / Math.max(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, 1)
+          );
+          const size = cfg.fontSize * scale;
+          setFont(sctx, size);
+          m = sctx.measureText(cfg.text);
+
+          const textW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+          const textH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+          const padX = W * 0.04;
+          const startX = (cfg.align === 'left' ? padX : cfg.align === 'right' ? W - padX - textW : (W - textW) / 2) + m.actualBoundingBoxLeft;
+          const yShift = cfg.labels ? 7 : 0;
+          const baseline = (H - textH) / 2 + yShift + m.actualBoundingBoxAscent;
+          const top = baseline - m.actualBoundingBoxAscent;
+          const bottom = baseline + m.actualBoundingBoxDescent;
+
+          const nextLayout = {
+            size,
+            baseline,
+            left: startX - m.actualBoundingBoxLeft,
+            right: startX + m.actualBoundingBoxRight,
+            top,
+            bottom
+          };
+          layout = nextLayout;
+
+          const prev = glyphs;
+          glyphs = [];
+          let acc = '';
+          Array.from(cfg.text).forEach((ch, idx) => {
+            acc += ch;
+            const gm = sctx.measureText(ch);
+            const gx = startX + sctx.measureText(acc).width - gm.width;
+            if (!ch.trim()) return;
+            const gBase = {
+              char: ch,
+              x: gx,
+              box: {
+                x1: gx - gm.actualBoundingBoxLeft,
+                y1: baseline - gm.actualBoundingBoxAscent,
+                x2: gx + gm.actualBoundingBoxRight,
+                y2: baseline + gm.actualBoundingBoxDescent
+              }
+            };
+            const old = prev[glyphs.length];
+            const keep = old && old.char === ch && old.index === idx;
+            glyphs.push({
+              ...gBase,
+              offset: keep ? old.offset : { x: 0, y: 0 },
+              velocity: keep ? old.velocity : { x: 0, y: 0 },
+              outline: keep ? old.outline : 0,
+              index: idx,
+              fill: rasterGlyph(nextLayout, gBase, false),
+              dashes: rasterGlyph(nextLayout, gBase, true)
+            });
+          });
+          return nextLayout;
+        };
+
+        const hitTest = (px, py) => {
+          if (!layout || py < layout.top - 24 || py > layout.bottom + 24) return -1;
+          let best = -1, bestD = Infinity;
+          glyphs.forEach((g, idx) => {
+            const x1 = g.box.x1 + g.offset.x;
+            const x2 = g.box.x2 + g.offset.x;
+            const dist = px < x1 ? x1 - px : px > x2 ? px - x2 : 0;
+            if (dist < bestD) { bestD = dist; best = idx; }
+          });
+          return bestD < 28 ? best : -1;
+        };
+
+        const drawSprite = (sprite, ox, oy) => {
+          ctx.drawImage(sprite.image, Math.round((sprite.left + ox) * dpr), Math.round((sprite.top + oy) * dpr));
+        };
+
+        const snapHalf = (v) => (Math.round(v * dpr) + 0.5) / dpr;
+
+        const pointOnPerimeter = (dist, bw, bh) => {
+          const perim = 2 * (bw + bh);
+          let d = ((dist % perim) + perim) % perim;
+          if (d < bw) return [box.x1 + d, box.y1, 0, -1];
+          d -= bw;
+          if (d < bh) return [box.x2, box.y1 + d, 1, 0];
+          d -= bh;
+          if (d < bw) return [box.x2 - d, box.y2, 0, 1];
+          d -= bw;
+          return [box.x1, box.y2 - d, -1, 0];
+        };
+
+        const drawSpecks = (alpha) => {
+          const bw = box.x2 - box.x1;
+          const bh = box.y2 - box.y1;
+          if (bw < 2 || bh < 2) return;
+          const perim = 2 * (bw + bh);
+          const seedBase = box.index + 1;
+          ctx.fillStyle = cfg.accentColor;
+          ctx.strokeStyle = cfg.accentColor;
+
+          for (let i = 0; i < cfg.specks; i++) {
+            const period = 0.5 + hash(seedBase, i, 11) * 1.2;
+            const phase = timeClock / period + hash(seedBase, i, 17);
+            const cycle = Math.floor(phase);
+            const frac = phase - cycle;
+            if (frac > 0.7) continue;
+            const [px, py, nx, ny] = pointOnPerimeter(hash(seedBase, i, cycle) * perim, bw, bh);
+            const r = hash(seedBase, i, cycle, 2);
+            const sz = r < 0.46 ? 2 : r < 0.7 ? 3 : r < 0.84 ? 5 : r < 0.94 ? 8 : 11;
+            const big = sz >= 8;
+            const out = (big ? 9 : 4) + Math.floor(hash(seedBase, i, cycle, 1) * 5) * 3;
+            const sx = box.x1 + Math.round((px + nx * out - box.x1) / 3) * 3;
+            const sy = box.y1 + Math.round((py + ny * out - box.y1) / 3) * 3;
+            const styleR = hash(seedBase, i, cycle, 3);
+            const blink = frac < 0.06 || (frac > 0.32 && frac < 0.36) ? 0.35 : 1;
+            const a = alpha * (big ? 0.3 + 0.4 * styleR : 0.3 + 0.6 * styleR) * blink;
+            const rx = Math.round(sx - sz / 2);
+            const ry = Math.round(sy - sz / 2);
+            ctx.globalAlpha = a;
+            if (styleR < 0.26 || (big && styleR < 0.78)) {
+              ctx.strokeRect(rx + 0.5, ry + 0.5, sz, sz);
+              if (big && styleR > 0.5) ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 2, 2);
+            } else {
+              ctx.fillRect(rx, ry, sz, sz);
+            }
+          }
+
+          for (let r = 0; r < 2; r++) {
+            const base = (timeClock * 0.42 * cfg.speed + r * 0.5) * perim;
+            for (let t = 0; t < 4; t++) {
+              const [cx, cy] = pointOnPerimeter(base - t * 6, bw, bh);
+              const sz = t === 0 ? 3 : 2;
+              ctx.globalAlpha = alpha * [0.95, 0.55, 0.32, 0.16][t];
+              ctx.fillRect(Math.round(cx - sz / 2), Math.round(cy - sz / 2), sz, sz);
+            }
+          }
+          ctx.globalAlpha = 1;
+        };
+
+        const drawSelection = () => {
+          const g = glyphs[box.index];
+          if (!g || box.alpha < 0.01) return;
+          const a = box.alpha;
+          const x1 = snapHalf(box.x1), y1 = snapHalf(box.y1);
+          const x2 = snapHalf(box.x2), y2 = snapHalf(box.y2);
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = cfg.accentColor;
+          ctx.strokeStyle = cfg.accentColor;
+          ctx.lineWidth = 1;
+
+          const dist = Math.hypot(g.offset.x, g.offset.y);
+          if (dist > 1) {
+            const ox = (g.box.x1 + g.box.x2) / 2;
+            const oy = (g.box.y1 + g.box.y2) / 2;
+            ctx.beginPath();
+            ctx.moveTo(ox, oy);
+            ctx.lineTo(ox + g.offset.x, oy + g.offset.y);
+            ctx.setLineDash([3, 4]);
+            ctx.globalAlpha = 0.45 * a;
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.rect(Math.round(ox) - 2, Math.round(oy) - 2, 4, 4);
+            ctx.globalAlpha = 0.7 * a;
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.rect(x1, y1, x2 - x1, y2 - y1);
+          ctx.globalAlpha = 0.5 * a;
+          ctx.stroke();
+
+          ctx.beginPath();
+          for (const [cx, cy] of [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]) {
+            ctx.rect(Math.round(cx) - 2, Math.round(cy) - 2, 5, 5);
+          }
+          ctx.globalAlpha = 0.95 * a;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          if (cfg.specks > 0) drawSpecks(a);
+
+          if (cfg.labels) {
+            ctx.font = MONO;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'bottom';
+            ctx.fillStyle = cfg.accentColor;
+            ctx.globalAlpha = 0.62 * a;
+            const label = dist > 1
+              ? `${fmtDelta(Math.round(g.offset.x))}, ${fmtDelta(Math.round(-g.offset.y))}`
+              : `${g.char} · ${Math.round(g.box.x2 - g.box.x1)} × ${Math.round(g.box.y2 - g.box.y1)}`;
+            ctx.fillText(label, Math.round(box.x1), Math.max(12, Math.round(box.y1) - 7));
+            ctx.globalAlpha = 1;
+          }
+        };
+
+        const kickWave = (idx) => {
+          const vel = (layout ? layout.size : 100) * 11;
+          kicks.push({ index: idx, at: timeClock, velocity: vel });
+          for (let step = 1; step < glyphs.length; step++) {
+            const v = vel * Math.pow(WAVE_DECAY, step);
+            if (v < 30) break;
+            for (const target of [idx - step, idx + step]) {
+              if (target >= 0 && target < glyphs.length) {
+                kicks.push({ index: target, at: timeClock + step * 0.055, velocity: v });
+              }
+            }
+          }
+          wake();
+        };
+
+        const frame = (ts) => {
+          rafId = 0;
+          if (dirtySize) {
+            dirtySize = false;
+            W = Math.max(1, container.clientWidth);
+            H = Math.max(1, container.clientHeight);
+            dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+            if (canvas.width !== pw) canvas.width = pw;
+            if (canvas.height !== ph) canvas.height = ph;
+          }
+
+          const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+          lastTs = ts;
+
+          const lay = buildLayout();
+          const damping = 2 * Math.sqrt(SPRING_K) * (1 - clamp01(cfg.bounce) * 0.96);
+          const autoSweep = cfg.sweep && !reduceMotion && !pointer.inside && dragIdx < 0;
+          if (autoSweep) sweepClock += dt * cfg.speed;
+          timeClock += dt;
+
+          let tx = pointer.x, ty = pointer.y;
+          if (autoSweep) {
+            tx = lay.left + (lay.right - lay.left) * (0.5 - 0.5 * Math.cos(sweepClock * 0.45));
+            ty = lay.top + (lay.bottom - lay.top) * (0.45 + 0.1 * Math.sin(sweepClock * 0.8));
+          }
+
+          const active = pointer.inside || autoSweep || dragIdx >= 0;
+          if (active && !hadFocus) { smoothPtr.x = tx; smoothPtr.y = ty; }
+          if (active) {
+            const tau = pointer.inside ? 0.05 : 0.22;
+            smoothPtr.x = damp(smoothPtr.x, tx, dt, tau);
+            smoothPtr.y = damp(smoothPtr.y, ty, dt, tau);
+          }
+          hadFocus = active;
+
+          for (let i = kicks.length - 1; i >= 0; i--) {
+            if (kicks[i].at > timeClock) continue;
+            const g = glyphs[kicks[i].index];
+            if (g) g.velocity.y -= kicks[i].velocity;
+            kicks.splice(i, 1);
+          }
+
+          let moving = false;
+          glyphs.forEach((g, idx) => {
+            if (idx === dragIdx) {
+              g.offset.x = damp(g.offset.x, pointer.x - dragOrigin.x, dt, 0.03);
+              g.offset.y = damp(g.offset.y, pointer.y - dragOrigin.y, dt, 0.03);
+              g.velocity.x = 0;
+              g.velocity.y = 0;
+              moving = true;
+              return;
+            }
+            const o = g.offset, v = g.velocity;
+            if (Math.abs(o.x) < 0.05 && Math.abs(o.y) < 0.05 && Math.hypot(v.x, v.y) < 0.5) {
+              o.x = 0; o.y = 0; v.x = 0; v.y = 0;
+            } else {
+              v.x += (-SPRING_K * o.x - damping * v.x) * dt;
+              v.y += (-SPRING_K * o.y - damping * v.y) * dt;
+              o.x += v.x * dt;
+              o.y += v.y * dt;
+              moving = true;
+            }
+          });
+
+          const focusIdx = dragIdx >= 0 ? dragIdx : active ? hitTest(smoothPtr.x, smoothPtr.y) : -1;
+          if (focusIdx >= 0 && cfg.selection) {
+            const g = glyphs[focusIdx];
+            const nx1 = g.box.x1 + g.offset.x - 6;
+            const ny1 = g.box.y1 + g.offset.y - 6;
+            const nx2 = g.box.x2 + g.offset.x + 6;
+            const ny2 = g.box.y2 + g.offset.y + 6;
+            if (box.index < 0 || box.alpha < 0.02) {
+              box.x1 = nx1; box.y1 = ny1; box.x2 = nx2; box.y2 = ny2;
+            }
+            const tau = focusIdx === dragIdx ? 0.02 : 0.08;
+            box.x1 = damp(box.x1, nx1, dt, tau);
+            box.y1 = damp(box.y1, ny1, dt, tau);
+            box.x2 = damp(box.x2, nx2, dt, tau);
+            box.y2 = damp(box.y2, ny2, dt, tau);
+            box.index = focusIdx;
+          }
+          box.alpha = damp(box.alpha, focusIdx >= 0 && cfg.selection ? 1 : 0, dt, 0.1);
+
+          glyphs.forEach((g, idx) => {
+            const target = +(cfg.reveal === 'letter' && idx === focusIdx && idx !== dragIdx);
+            g.outline = damp(g.outline, target, dt, 0.09);
+            if (Math.abs(g.outline - target) > 0.002) moving = true;
+            else g.outline = target;
+          });
+
+          const hovering = focusIdx >= 0 && pointer.inside;
+          const nextCursor = dragIdx >= 0 ? 'grabbing' : hovering && cfg.draggable ? 'grab' : hovering && cfg.clickKick ? 'pointer' : '';
+          if (nextCursor !== curCursor) { curCursor = nextCursor; container.style.cursor = nextCursor; }
+
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          // Ghost dashed anchor when a letter is dragged away
+          for (const g of glyphs) {
+            const dist = Math.hypot(g.offset.x, g.offset.y);
+            if (dist > 1) {
+              ctx.globalAlpha = Math.min(1, dist / 24) * 0.55;
+              drawSprite(g.dashes, 0, 0);
+              ctx.globalAlpha = 1;
+            }
+          }
+
+          for (const g of glyphs) {
+            if (g.outline < 0.999) {
+              ctx.globalAlpha = 1 - g.outline;
+              drawSprite(g.fill, g.offset.x, g.offset.y);
+            }
+            if (g.outline > 0.001) {
+              ctx.globalAlpha = g.outline;
+              drawSprite(g.dashes, g.offset.x, g.offset.y);
+            }
+            ctx.globalAlpha = 1;
+          }
+
+          drawSelection();
+
+          const keepGoing = moving || kicks.length > 0 || (box.alpha > 0.01 && box.alpha < 0.99);
+          if ((active || keepGoing) && visible) {
+            if (!pointer.inside && !keepGoing && dragIdx < 0 && kicks.length === 0 && cfg.sweep && !reduceMotion) {
+              timerId = window.setTimeout(() => {
+                timerId = 0;
+                if (visible && !rafId) rafId = requestAnimationFrame(frame);
+              }, 24);
+            } else {
+              rafId = requestAnimationFrame(frame);
+            }
+          }
+        };
+
+        const wake = () => {
+          if (timerId) { clearTimeout(timerId); timerId = 0; }
+          if (!rafId && visible) {
+            lastTs = performance.now();
+            rafId = requestAnimationFrame(frame);
+          }
+        };
+
+        const updatePointer = (ev) => {
+          const rect = container.getBoundingClientRect();
+          pointer.x = ev.clientX - rect.left;
+          pointer.y = ev.clientY - rect.top;
+        };
+
+        container.addEventListener('pointermove', (ev) => { updatePointer(ev); pointer.inside = true; wake(); }, { passive: true });
+        container.addEventListener('pointerenter', (ev) => { updatePointer(ev); pointer.inside = true; wake(); }, { passive: true });
+        container.addEventListener('pointerleave', () => { if (dragIdx < 0) { pointer.inside = false; wake(); } }, { passive: true });
+        container.addEventListener('pointerdown', (ev) => {
+          updatePointer(ev);
+          pointer.inside = true;
+          const okBtn = ev.pointerType !== 'mouse' || ev.button === 0;
+          const idx = okBtn ? hitTest(pointer.x, pointer.y) : -1;
+          downInfo.x = pointer.x;
+          downInfo.y = pointer.y;
+          downInfo.time = performance.now();
+          downInfo.index = idx;
+          if (cfg.draggable && idx >= 0) {
+            dragIdx = idx;
+            dragOrigin.x = pointer.x - glyphs[idx].offset.x;
+            dragOrigin.y = pointer.y - glyphs[idx].offset.y;
+            if (container.setPointerCapture) container.setPointerCapture(ev.pointerId);
+          }
+          wake();
+        }, { passive: true });
+
+        const onUp = (ev) => {
+          if (dragIdx >= 0) {
+            dragIdx = -1;
+            if (container.releasePointerCapture) {
+              try { container.releasePointerCapture(ev.pointerId); } catch (_) {}
+            }
+            const rect = container.getBoundingClientRect();
+            pointer.inside = ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom;
+          }
+          if (ev.type === 'pointerup' && downInfo.index >= 0 && cfg.clickKick && !reduceMotion && performance.now() - downInfo.time < 450) {
+            const rect = container.getBoundingClientRect();
+            if (Math.hypot(ev.clientX - rect.left - downInfo.x, ev.clientY - rect.top - downInfo.y) < 6) {
+              kickWave(downInfo.index);
+            }
+          }
+          downInfo.index = -1;
+          wake();
+        };
+        container.addEventListener('pointerup', onUp, { passive: true });
+        container.addEventListener('pointercancel', onUp, { passive: true });
+
+        const ro = new ResizeObserver(() => { dirtySize = true; layoutKey = ''; wake(); });
+        ro.observe(container);
+        const io = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); });
+        io.observe(container);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => { layoutKey = ''; wake(); });
+        }
+        wake();
+      }
+
+      // Mount exact two-line interactive CAD wireframe typography matching arousx.fun
+      mountWireframeText(document.getElementById('wf-title'), {
+        text: '广工商课表',
+        fontWeight: 700,
+        fontSize: 102,
+        letterSpacing: 0.01,
+        color: '#ffffff',
+        accentColor: '#ffffff',
+        sweep: true,
+        speed: 1,
+        specks: 15,
+        clickKick: true,
+        draggable: true
+      });
+
+      mountWireframeText(document.getElementById('wf-subtitle'), {
+        text: '离线极速课表 · 桌面小组件',
+        fontWeight: 500,
+        fontSize: 34,
+        letterSpacing: 0.02,
+        color: '#ededed',
+        accentColor: '#ffffff',
+        sweep: false,
+        specks: 15,
+        clickKick: true,
+        draggable: true
+      });
+
+      // =========================================================================
+      // 3. Subtle Click Spark matching arousx.fun (white + lilac sparks)
+      // =========================================================================
+      (() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const sc = document.getElementById('spark-canvas');
+        const sctx = sc.getContext('2d');
+        const colors = ['#ffffff', '#d8b4fe', '#a855f7'];
+        let sparks = [], raf = 0;
+
+        const resize = () => {
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          sc.width = Math.round(window.innerWidth * dpr);
+          sc.height = Math.round(window.innerHeight * dpr);
+          sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+        resize();
+        window.addEventListener('resize', resize, { passive: true });
+
+        const draw = (now) => {
+          raf = 0;
+          sctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          sparks = sparks.filter(sp => {
+            const p = (now - sp.t0) / 340;
+            if (p >= 1) return false;
+            const e = 1 - Math.pow(1 - p, 3);
+            const r1 = e * 18;
+            const r2 = r1 + 8 * (1 - p);
+            sctx.strokeStyle = sp.color;
+            sctx.lineWidth = 1.6;
+            sctx.globalAlpha = 1 - p;
+            sctx.beginPath();
+            sctx.moveTo(sp.x + Math.cos(sp.a) * r1, sp.y + Math.sin(sp.a) * r1);
+            sctx.lineTo(sp.x + Math.cos(sp.a) * r2, sp.y + Math.sin(sp.a) * r2);
+            sctx.stroke();
+            return true;
+          });
+          sctx.globalAlpha = 1;
+          if (sparks.length) raf = requestAnimationFrame(draw);
+        };
+
+        window.addEventListener('pointerdown', (ev) => {
+          const now = performance.now();
+          for (let i = 0; i < 7; i++) {
+            sparks.push({
+              x: ev.clientX,
+              y: ev.clientY,
+              a: (Math.PI * 2 * i) / 7,
+              t0: now,
+              color: colors[i % colors.length]
+            });
+          }
+          if (!raf) raf = requestAnimationFrame(draw);
+        }, { passive: true });
+      })();
+
+      // =========================================================================
+      // 4. Interactive Live Phone Preview (Today/Tomorrow & Today/Week)
+      // =========================================================================
       const dayPresets = [
         {
           title: '今日课程',
@@ -1569,7 +2399,9 @@
         });
       });
 
-      // 3. Dynamic release.json + APK presence & size probe
+      // =========================================================================
+      // 5. Dynamic release.json + APK presence & size probe + Modals
+      // =========================================================================
       const state = {
         version: '1.0.0',
         buildDate: '2026-12-06',
@@ -1641,24 +2473,17 @@
 
       hydrateRelease();
 
-      // 4. Download Trigger & Modals
       const qrModal = document.getElementById('qr-modal');
       const wxModal = document.getElementById('wechat-modal');
-
-      function openModal(el) { el.classList.add('open'); }
-      function closeModals() {
+      const openModal = (el) => el.classList.add('open');
+      const closeModals = () => {
         qrModal.classList.remove('open');
         wxModal.classList.remove('open');
-      }
+      };
 
       document.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', closeModals));
-      [qrModal, wxModal].forEach(m => m.addEventListener('click', (e) => {
-        if (e.target === m) closeModals();
-      }));
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeModals();
-      });
-
+      [qrModal, wxModal].forEach(m => m.addEventListener('click', (e) => { if (e.target === m) closeModals(); }));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
       document.getElementById('qr-btn').addEventListener('click', () => openModal(qrModal));
 
       async function copyPageUrl() {
@@ -1678,7 +2503,6 @@
           openModal(wxModal);
           return;
         }
-        // Re-check quickly if earlier probe reported missing
         if (state.apkAvailable === false) {
           try {
             const check = await fetch(state.apkUrl, { method: 'HEAD', cache: 'no-store' });
