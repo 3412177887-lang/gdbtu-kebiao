@@ -51,6 +51,8 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
   bool _userForcedWebViewVisible = false;
   bool _showSlowFallbackButton = false;
   bool _syncCompleted = false;
+  bool _unmountWebView = false;
+  bool _isExitingCover = false;
   bool _finished = false;
   double _loadProgress = 0;
 
@@ -394,12 +396,28 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
           final semName =
               (state['semesterName'] as String?) ?? _detectedSemesterName;
 
+          // Blank the DOM and completely unmount the Android PlatformView WebView
+          // immediately when the green checkmark appears (950ms BEFORE pop()),
+          // so the route exit animation never flashes the school portal page.
+          final activeController = _controller;
+          _controller = null;
+          if (activeController != null) {
+            try {
+              await activeController.evaluateJavascript(
+                source:
+                    "document.documentElement.style.visibility='hidden';document.documentElement.style.background='#0E1117';",
+              );
+            } catch (_) {}
+          }
+
           // Morph MetaBalls fluid into an emerald green checkmark before popping
           if (mounted) {
             HapticFeedback.mediumImpact();
             setState(() {
               _hideWebViewWithMetaBalls = true;
               _userForcedWebViewVisible = false;
+              _showSlowFallbackButton = false;
+              _unmountWebView = true;
               _syncCompleted = true;
               _statusTitle = '同步完成';
               _statusSubtitle = '已读取 ${courses.length} 条排课，正在打开课表';
@@ -446,213 +464,245 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
     );
   }
 
+  Future<void> _exitCleanlyFromCover() async {
+    if (_isExitingCover || _syncCompleted) return;
+    _isExitingCover = true;
+    _finished = true;
+    _probeTimer?.cancel();
+    _slowFallbackTimer?.cancel();
+    _controller = null;
+    if (mounted) {
+      setState(() => _unmountWebView = true);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showCover = _hideWebViewWithMetaBalls && !_userForcedWebViewVisible;
+    final coverBgColor =
+        isDark ? const Color(0xFF0E1117) : const Color(0xFF0F172A);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.isRefreshMode ? '刷新课表' : '同步教务课表'),
-        actions: [
-          if (!showCover)
-            IconButton(
-              tooltip: '手动提取当前页',
-              icon: const Icon(Icons.download_done_rounded),
-              onPressed: () => _probePage(manualTrigger: true),
-            ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'reload') {
-                _controller?.reload();
-              } else if (value == 'clear') {
-                _clearCookiesAndRestart();
-              } else if (value == 'toggle_web') {
-                setState(() =>
-                    _userForcedWebViewVisible = !_userForcedWebViewVisible);
-              }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'reload', child: Text('重新加载')),
-              const PopupMenuItem(value: 'clear', child: Text('切换账号（清除登录态）')),
-              PopupMenuItem(
-                value: 'toggle_web',
-                child: Text(showCover ? '查看后台原网页' : '切回流体加载页'),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          // Underlying live WebView (always mounted so login & background parsing run seamlessly)
-          Column(
-            children: [
-              if (!showCover)
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  color: scheme.primaryContainer,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.verified_user_outlined,
-                        size: 18,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _statusTitle,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: scheme.onPrimaryContainer,
-                          ),
-                        ),
+    return PopScope(
+      canPop: !showCover && !_syncCompleted,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _syncCompleted) return;
+        _exitCleanlyFromCover();
+      },
+      child: Scaffold(
+        backgroundColor: showCover ? coverBgColor : null,
+        appBar: AppBar(
+          automaticallyImplyLeading: !_syncCompleted,
+          title: Text(widget.isRefreshMode ? '刷新课表' : '同步教务课表'),
+          actions: _syncCompleted
+              ? const []
+              : [
+                  if (!showCover)
+                    IconButton(
+                      tooltip: '手动提取当前页',
+                      icon: const Icon(Icons.download_done_rounded),
+                      onPressed: () => _probePage(manualTrigger: true),
+                    ),
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'reload') {
+                        _controller?.reload();
+                      } else if (value == 'clear') {
+                        _clearCookiesAndRestart();
+                      } else if (value == 'toggle_web') {
+                        setState(() => _userForcedWebViewVisible =
+                            !_userForcedWebViewVisible);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                          value: 'reload', child: Text('重新加载')),
+                      const PopupMenuItem(
+                          value: 'clear', child: Text('切换账号（清除登录态）')),
+                      PopupMenuItem(
+                        value: 'toggle_web',
+                        child: Text(showCover ? '查看后台原网页' : '切回流体加载页'),
                       ),
                     ],
                   ),
-                ),
-              if (!showCover && _loadProgress > 0 && _loadProgress < 1)
-                LinearProgressIndicator(value: _loadProgress, minHeight: 2),
-              if (!kIsWeb)
-                Expanded(
-                  child: InAppWebView(
-                  initialUrlRequest: URLRequest(url: WebUri(_initialUrl)),
-                  initialSettings: InAppWebViewSettings(
-                    javaScriptEnabled: true,
-                    domStorageEnabled: true,
-                    thirdPartyCookiesEnabled: true,
-                    sharedCookiesEnabled: true,
-                    supportMultipleWindows: true,
-                    javaScriptCanOpenWindowsAutomatically: true,
-                    useWideViewPort: true,
-                    loadWithOverviewMode: true,
-                  ),
-                  onWebViewCreated: (controller) {
-                    _controller = controller;
-                    _startPolling();
-                  },
-                  onProgressChanged: (_, progress) {
-                    if (mounted) {
-                      setState(() => _loadProgress = progress / 100.0);
-                    }
-                  },
-                  onLoadStop: (_, __) => _probePage(),
-                  onCreateWindow: (controller, action) async {
-                    final target = action.request.url;
-                    if (target != null) {
-                      await controller.loadUrl(
-                        urlRequest: URLRequest(url: target),
-                      );
-                    }
-                    return false;
-                  },
-                ),
-              ),
-            ],
-          ),
-
-          // Full-screen React Bits MetaBalls background-sync cover
-          Positioned.fill(
-            child: IgnorePointer(
-              ignoring: !showCover,
-              child: AnimatedOpacity(
-                opacity: showCover ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
-                child: Container(
-                  color: isDark
-                      ? const Color(0xFF0E1117)
-                      : const Color(0xFF0F172A),
-                  child: SafeArea(
-                    child: Column(
-                      children: [
-                        const Spacer(),
-                        SizedBox(
-                          height: 230,
-                          width: 260,
-                          child: MetaBallsCanvas(
-                            color: Colors.white,
-                            successColor: const Color(0xFF22C55E),
-                            completed: _syncCompleted,
-                            ballCount: 15,
-                            speed: 0.34,
-                            animationSize: 44,
-                            clumpFactor: 0.78,
-                            stickiness: 0.5,
-                            stretch: 0.5,
-                            wobble: 0.5,
-                            cursorBallSize: 2.4,
-                            clickBurst: true,
-                            intro: true,
+                ],
+        ),
+        body: Stack(
+          children: [
+            // Underlying live WebView (unmounted immediately on DONE/exit so PlatformView never flashes)
+            if (!_unmountWebView)
+              Column(
+                children: [
+                  if (!showCover)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      color: scheme.primaryContainer,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            size: 18,
+                            color: scheme.onPrimaryContainer,
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 28),
-                          child: Column(
-                            children: [
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 220),
-                                child: Text(
-                                  _statusTitle,
-                                  key: ValueKey(_statusTitle),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 220),
-                                child: Text(
-                                  _statusSubtitle,
-                                  key: ValueKey(_statusSubtitle),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.65),
-                                    fontSize: 13.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Spacer(),
-                        if (_showSlowFallbackButton)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 18),
-                            child: TextButton(
-                              onPressed: () => setState(
-                                () => _userForcedWebViewVisible = true,
-                              ),
-                              child: Text(
-                                '加载较慢？点此查看教务原网页',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.72),
-                                  fontSize: 13,
-                                ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _statusTitle,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: scheme.onPrimaryContainer,
                               ),
                             ),
-                          )
-                        else
-                          const SizedBox(height: 44),
-                      ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (!showCover && _loadProgress > 0 && _loadProgress < 1)
+                    LinearProgressIndicator(value: _loadProgress, minHeight: 2),
+                  if (!kIsWeb)
+                    Expanded(
+                      child: InAppWebView(
+                        initialUrlRequest:
+                            URLRequest(url: WebUri(_initialUrl)),
+                        initialSettings: InAppWebViewSettings(
+                          javaScriptEnabled: true,
+                          domStorageEnabled: true,
+                          thirdPartyCookiesEnabled: true,
+                          sharedCookiesEnabled: true,
+                          supportMultipleWindows: true,
+                          javaScriptCanOpenWindowsAutomatically: true,
+                          useWideViewPort: true,
+                          loadWithOverviewMode: true,
+                        ),
+                        onWebViewCreated: (controller) {
+                          _controller = controller;
+                          _startPolling();
+                        },
+                        onProgressChanged: (_, progress) {
+                          if (mounted) {
+                            setState(() => _loadProgress = progress / 100.0);
+                          }
+                        },
+                        onLoadStop: (_, __) => _probePage(),
+                        onCreateWindow: (controller, action) async {
+                          final target = action.request.url;
+                          if (target != null) {
+                            await controller.loadUrl(
+                              urlRequest: URLRequest(url: target),
+                            );
+                          }
+                          return false;
+                        },
+                      ),
+                    ),
+                ],
+              ),
+
+            // Full-screen React Bits MetaBalls background-sync cover
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !showCover,
+                child: AnimatedOpacity(
+                  opacity: showCover ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  child: Container(
+                    color: coverBgColor,
+                    child: SafeArea(
+                      child: Column(
+                        children: [
+                          const Spacer(),
+                          SizedBox(
+                            height: 230,
+                            width: 260,
+                            child: MetaBallsCanvas(
+                              color: Colors.white,
+                              successColor: const Color(0xFF22C55E),
+                              completed: _syncCompleted,
+                              ballCount: 15,
+                              speed: 0.34,
+                              animationSize: 44,
+                              clumpFactor: 0.78,
+                              stickiness: 0.5,
+                              stretch: 0.5,
+                              wobble: 0.5,
+                              cursorBallSize: 2.4,
+                              clickBurst: true,
+                              intro: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 28),
+                            child: Column(
+                              children: [
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  child: Text(
+                                    _statusTitle,
+                                    key: ValueKey(_statusTitle),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  child: Text(
+                                    _statusSubtitle,
+                                    key: ValueKey(_statusSubtitle),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.65),
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          if (_showSlowFallbackButton)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 18),
+                              child: TextButton(
+                                onPressed: () => setState(
+                                  () => _userForcedWebViewVisible = true,
+                                ),
+                                child: Text(
+                                  '加载较慢？点此查看教务原网页',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 44),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
