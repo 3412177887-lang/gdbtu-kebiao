@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Curated matte Morandi pastel bubble palette (zero neon, zero artificial glows).
 class CoursePalette {
   final Color bgLight;
   final Color fgLight;
@@ -16,86 +15,87 @@ class CoursePalette {
     required this.fgDark,
   });
 
+  /// 10 clearly distinct, visually harmonious colors so no two different courses collide.
   static const List<CoursePalette> presets = [
-    // Soft Sky Slate
+    // 0: Ocean Blue
     CoursePalette(
-      bgLight: Color(0xFFE3EEF9),
-      fgLight: Color(0xFF1E4268),
-      accent: Color(0xFF4A86C8),
-      bgDark: Color(0xFF1F2C3A),
-      fgDark: Color(0xFFC7DFF7),
+      bgLight: Color(0xFFE5F0FF),
+      fgLight: Color(0xFF163D7A),
+      accent: Color(0xFF3B82F6),
+      bgDark: Color(0xFF1A2D4A),
+      fgDark: Color(0xFFC5DCFF),
     ),
-    // Muted Sage
+    // 1: Emerald Green
     CoursePalette(
-      bgLight: Color(0xFFE1F0E8),
-      fgLight: Color(0xFF1C4A36),
-      accent: Color(0xFF3E9670),
-      bgDark: Color(0xFF1F2F28),
-      fgDark: Color(0xFFC2E6D4),
+      bgLight: Color(0xFFE3F7EE),
+      fgLight: Color(0xFF124E3A),
+      accent: Color(0xFF10B981),
+      bgDark: Color(0xFF15382C),
+      fgDark: Color(0xFFB5F0D7),
     ),
-    // Warm Apricot
+    // 2: Warm Amber
     CoursePalette(
-      bgLight: Color(0xFFF8EADB),
-      fgLight: Color(0xFF6D3B15),
-      accent: Color(0xFFD17C3A),
-      bgDark: Color(0xFF33271E),
-      fgDark: Color(0xFFF1D3B6),
+      bgLight: Color(0xFFFFF1DC),
+      fgLight: Color(0xFF6B3C09),
+      accent: Color(0xFFF59E0B),
+      bgDark: Color(0xFF3D2A12),
+      fgDark: Color(0xFFFFDFB0),
     ),
-    // Soft Lavender
+    // 3: Soft Violet
     CoursePalette(
-      bgLight: Color(0xFFECE7F8),
-      fgLight: Color(0xFF442E73),
-      accent: Color(0xFF7E63BA),
-      bgDark: Color(0xFF292436),
-      fgDark: Color(0xFFD8CEF2),
+      bgLight: Color(0xFFF1E9FF),
+      fgLight: Color(0xFF47217A),
+      accent: Color(0xFF8B5CF6),
+      bgDark: Color(0xFF2D2047),
+      fgDark: Color(0xFFDCCBFF),
     ),
-    // Dusty Rose
+    // 4: Coral Rose
     CoursePalette(
-      bgLight: Color(0xFFF7E4E7),
-      fgLight: Color(0xFF732736),
-      accent: Color(0xFFC85A6F),
-      bgDark: Color(0xFF352226),
-      fgDark: Color(0xFFF0C8CF),
+      bgLight: Color(0xFFFDE8EA),
+      fgLight: Color(0xFF7A2228),
+      accent: Color(0xFFF43F5E),
+      bgDark: Color(0xFF3F1D22),
+      fgDark: Color(0xFFFFC8CE),
     ),
-    // Seafoam Mist
+    // 5: Cyan Teal
     CoursePalette(
-      bgLight: Color(0xFFE1F2F2),
-      fgLight: Color(0xFF1A4B4E),
-      accent: Color(0xFF388E94),
-      bgDark: Color(0xFF1D2F30),
-      fgDark: Color(0xFFBFE4E6),
+      bgLight: Color(0xFFE1F6F9),
+      fgLight: Color(0xFF124A54),
+      accent: Color(0xFF06B6D4),
+      bgDark: Color(0xFF14353C),
+      fgDark: Color(0xFFB3ECF3),
     ),
-    // Soft Olive
+    // 6: Lime Olive
     CoursePalette(
-      bgLight: Color(0xFFEDF1E0),
-      fgLight: Color(0xFF3E4B1D),
-      accent: Color(0xFF7A913C),
-      bgDark: Color(0xFF2A2F1E),
-      fgDark: Color(0xFFDCE4BF),
+      bgLight: Color(0xFFEEF6DF),
+      fgLight: Color(0xFF384F12),
+      accent: Color(0xFF84CC16),
+      bgDark: Color(0xFF273516),
+      fgDark: Color(0xFFD9EBBA),
     ),
-    // Muted Berry
+    // 7: Magenta Pink
     CoursePalette(
-      bgLight: Color(0xFFF4E4EE),
-      fgLight: Color(0xFF68274E),
-      accent: Color(0xFFB45B92),
-      bgDark: Color(0xFF33212D),
-      fgDark: Color(0xFFECC6DE),
+      bgLight: Color(0xFFFCE8F3),
+      fgLight: Color(0xFF701D46),
+      accent: Color(0xFFEC4899),
+      bgDark: Color(0xFF3D1A2E),
+      fgDark: Color(0xFFFFC7E2),
     ),
-    // Warm Sand
+    // 8: Warm Terracotta
     CoursePalette(
-      bgLight: Color(0xFFF4EFE4),
-      fgLight: Color(0xFF5A4824),
-      accent: Color(0xFFB39452),
-      bgDark: Color(0xFF302B20),
-      fgDark: Color(0xFFE8DEC4),
+      bgLight: Color(0xFFFCECE2),
+      fgLight: Color(0xFF693112),
+      accent: Color(0xFFF97316),
+      bgDark: Color(0xFF3B2214),
+      fgDark: Color(0xFFFFD6BC),
     ),
-    // Cool Pewter
+    // 9: Indigo Slate
     CoursePalette(
-      bgLight: Color(0xFFE8ECF2),
-      fgLight: Color(0xFF2E3D52),
-      accent: Color(0xFF637A99),
-      bgDark: Color(0xFF242A33),
-      fgDark: Color(0xFFCED8E6),
+      bgLight: Color(0xFFE9ECFC),
+      fgLight: Color(0xFF253275),
+      accent: Color(0xFF6366F1),
+      bgDark: Color(0xFF1F2447),
+      fgDark: Color(0xFFCFD6FF),
     ),
   ];
 
@@ -103,155 +103,100 @@ class CoursePalette {
 }
 
 class AppColors {
-  // Warm paper (light) & calm neutral charcoal (dark)
-  static const Color lightBg = Color(0xFFF7F6F2);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceAlt = Color(0xFFEEEDE7);
-  static const Color lightInk = Color(0xFF18181B);
-  static const Color lightInk2 = Color(0xFF52525B);
-  static const Color lightInk3 = Color(0xFF8C8C94);
-  static const Color lightAccent = Color(0xFFD95D39);
-  static const Color lightAccentSoft = Color(0xFFF9EBE6);
-
-  static const Color darkBg = Color(0xFF131314);
-  static const Color darkSurface = Color(0xFF1C1C1E);
-  static const Color darkSurfaceAlt = Color(0xFF262629);
-  static const Color darkInk = Color(0xFFF4F4F5);
-  static const Color darkInk2 = Color(0xFFA1A1AA);
-  static const Color darkInk3 = Color(0xFF71717A);
-  static const Color darkAccent = Color(0xFFE57353);
-  static const Color darkAccentSoft = Color(0x2AE57353);
-
   static Color accent(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkAccent : lightAccent;
+      Theme.of(context).colorScheme.primary;
 
   static Color accentSoft(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkAccentSoft
-          : lightAccentSoft;
+      Theme.of(context).colorScheme.primaryContainer;
 
   static Color surfaceAlt(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkSurfaceAlt
-          : lightSurfaceAlt;
+      Theme.of(context).colorScheme.surfaceContainerHighest;
 
   static Color hairline(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
           ? Colors.white.withValues(alpha: 0.08)
-          : const Color(0xFF18181B).withValues(alpha: 0.07);
+          : Colors.black.withValues(alpha: 0.06);
 }
 
 class AppTheme {
+  static const Color _seed = Color(0xFF1E5AA8);
+
   static ThemeData light() {
-    const scheme = ColorScheme.light(
-      primary: AppColors.lightInk,
-      onPrimary: Colors.white,
-      primaryContainer: AppColors.lightAccentSoft,
-      onPrimaryContainer: AppColors.lightAccent,
-      secondary: AppColors.lightAccent,
-      onSecondary: Colors.white,
-      surface: AppColors.lightSurface,
-      onSurface: AppColors.lightInk,
-      onSurfaceVariant: AppColors.lightInk2,
-      outlineVariant: Color(0x1418181B),
+    final scheme = ColorScheme.fromSeed(
+      seedColor: _seed,
+      brightness: Brightness.light,
+      surface: const Color(0xFFF7F8FA),
     );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.lightBg,
+      scaffoldBackgroundColor: const Color(0xFFF5F7FA),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.lightBg,
-        foregroundColor: AppColors.lightInk,
+        backgroundColor: Color(0xFFF5F7FA),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardTheme(
         elevation: 0,
-        color: AppColors.lightSurface,
+        color: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: const Color(0xFF18181B).withValues(alpha: 0.07),
-          ),
+          side: BorderSide(color: Colors.black.withValues(alpha: 0.05)),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.lightSurface,
+        backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.lightSurface,
+        backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.lightSurfaceAlt,
+        indicatorColor: scheme.primaryContainer,
         height: 64,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? AppColors.lightInk : AppColors.lightInk3,
-          );
-        }),
       ),
     );
   }
 
   static ThemeData dark() {
-    const scheme = ColorScheme.dark(
-      primary: AppColors.darkInk,
-      onPrimary: AppColors.darkBg,
-      primaryContainer: AppColors.darkAccentSoft,
-      onPrimaryContainer: AppColors.darkAccent,
-      secondary: AppColors.darkAccent,
-      onSecondary: Colors.white,
-      surface: AppColors.darkSurface,
-      onSurface: AppColors.darkInk,
-      onSurfaceVariant: AppColors.darkInk2,
-      outlineVariant: Color(0x16FFFFFF),
+    final scheme = ColorScheme.fromSeed(
+      seedColor: _seed,
+      brightness: Brightness.dark,
+      surface: const Color(0xFF12151C),
     );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.darkBg,
+      scaffoldBackgroundColor: const Color(0xFF0E1117),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.darkBg,
-        foregroundColor: AppColors.darkInk,
+        backgroundColor: Color(0xFF0E1117),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardTheme(
         elevation: 0,
-        color: AppColors.darkSurface,
+        color: const Color(0xFF171C26),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.darkSurface,
+        backgroundColor: Color(0xFF171C26),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF18181A),
+        backgroundColor: const Color(0xFF151922),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.darkSurfaceAlt,
+        indicatorColor: scheme.primaryContainer,
         height: 64,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? AppColors.darkInk : AppColors.darkInk3,
-          );
-        }),
       ),
     );
   }

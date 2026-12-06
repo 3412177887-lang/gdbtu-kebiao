@@ -3,6 +3,7 @@ import '../../app.dart';
 import '../../models/course.dart';
 import '../widgets/course_detail_sheet.dart';
 import '../widgets/course_editor_sheet.dart';
+import '../widgets/course_fly_overlay.dart';
 import 'settings_screen.dart';
 import 'today_screen.dart';
 import 'week_screen.dart';
@@ -19,6 +20,8 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0; // 0 = 今日 (Default Home), 1 = 周课表
+  final GlobalKey<WeekScreenState> _weekKey = GlobalKey<WeekScreenState>();
+  String? _flyingCourseId;
 
   Future<void> _openSync({required bool isRefresh}) async {
     final parserScript = await widget.controller.getParserScript();
@@ -84,6 +87,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _openAddCourse() async {
+    final screenSize = MediaQuery.of(context).size;
     final created = await showModalBottomSheet<CourseItem>(
       context: context,
       isScrollControlled: true,
@@ -92,14 +96,44 @@ class _HomeShellState extends State<HomeShell> {
         totalWeeks: widget.controller.data.totalWeeks,
       ),
     );
-    if (created != null) {
-      await widget.controller.upsertCourse(created);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已添加课程「${created.name}」')),
-        );
-      }
+    if (created == null || !mounted) return;
+
+    // 1. Hide target cell while bubble is in flight & switch to Week Grid
+    setState(() {
+      _flyingCourseId = created.id;
+      _tabIndex = 1;
+    });
+    await widget.controller.upsertCourse(created);
+
+    // 2. Wait briefly for WeekScreen to mount, jump to course's week & scroll slot into view
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    if (!mounted) return;
+    await _weekKey.currentState?.focusWeekForCourse(created);
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    if (!mounted) return;
+
+    final targetRect = _weekKey.currentState?.rectForCourseSlot(created);
+    if (targetRect != null) {
+      final startRect = Rect.fromLTWH(
+        16,
+        screenSize.height * 0.44,
+        screenSize.width - 32,
+        screenSize.height * 0.44,
+      );
+      await playCourseFlyToGridAnimation(
+        context: context,
+        course: created,
+        startRect: startRect,
+        targetRect: targetRect,
+      );
     }
+
+    if (!mounted) return;
+    setState(() => _flyingCourseId = null);
+    _weekKey.currentState?.triggerLandPulse(created.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已添加课程「${created.name}」')),
+    );
   }
 
   void _openCourseDetail(CourseItem course) {
@@ -257,11 +291,12 @@ class _HomeShellState extends State<HomeShell> {
                     onCourseTap: _openCourseDetail,
                   )
                 : WeekScreen(
-                    key: const ValueKey('tab_week'),
+                    key: _weekKey,
                     data: data,
                     config: config,
                     onCourseTap: _openCourseDetail,
                     onSyncTap: () => _openSync(isRefresh: false),
+                    hiddenFlyingCourseId: _flyingCourseId,
                   ),
           ),
           bottomNavigationBar: NavigationBar(

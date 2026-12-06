@@ -27,7 +27,11 @@ class AppController extends ChangeNotifier {
 
   Future<void> initialize() async {
     _config = await _configService.loadInitialConfig();
-    _data = await _storageService.loadTimetable(_config);
+    final loaded = await _storageService.loadTimetable(_config);
+    // Ensure existing cached courses also have collision-free distinct colors by name
+    _data = loaded.copyWith(
+      courses: MergeService.assignDistinctColorsByName(loaded.courses),
+    );
     _isReady = true;
     notifyListeners();
 
@@ -103,7 +107,14 @@ class AppController extends ChangeNotifier {
     } else {
       list.add(course);
     }
-    _data = _data.copyWith(courses: list);
+    // Keep same course name synchronized to the same color across the week
+    final syncedColors = list.map((c) {
+      if (c.name.trim() == course.name.trim() && c.id != course.id) {
+        return c.copyWith(colorIndex: course.colorIndex);
+      }
+      return c;
+    }).toList();
+    _data = _data.copyWith(courses: syncedColors);
     await _storageService.saveTimetable(_data);
     notifyListeners();
     await _syncSideEffects();

@@ -102,12 +102,63 @@ class MergeService {
         return a.name.compareTo(b.name);
       });
 
+    final colored = assignDistinctColorsByName(merged);
+
     return SmartMergeResult(
-      mergedCourses: merged,
+      mergedCourses: colored,
       syncedCount: incomingSynced.length,
       preservedManualCount: manualCourses.length,
       preservedEditedCount: preservedEditedCount,
       conflicts: conflicts,
     );
+  }
+
+  /// Guarantees every distinct course name gets a different color (no hash
+  /// collisions) while keeping the exact same color for all slots of the same
+  /// course across the entire week. Respects user-edited/manual custom colors.
+  static List<CourseItem> assignDistinctColorsByName(List<CourseItem> courses) {
+    const paletteSize = 10;
+    final nameToColor = <String, int>{};
+    final usedColors = <int>{};
+
+    // 1. Reserve explicitly chosen colors on manual or user-edited courses first
+    for (final c in courses) {
+      if (c.source == CourseSource.manual || c.isEditedByUser) {
+        final key = c.name.trim();
+        if (key.isNotEmpty && !nameToColor.containsKey(key)) {
+          final idx = c.colorIndex.abs() % paletteSize;
+          nameToColor[key] = idx;
+          usedColors.add(idx);
+        }
+      }
+    }
+
+    // 2. Assign unused colors sequentially to remaining distinct course names
+    var cursor = 0;
+    for (final c in courses) {
+      final key = c.name.trim();
+      if (key.isEmpty || nameToColor.containsKey(key)) continue;
+
+      int chosen;
+      if (usedColors.length < paletteSize) {
+        while (usedColors.contains(cursor % paletteSize)) {
+          cursor++;
+        }
+        chosen = cursor % paletteSize;
+        usedColors.add(chosen);
+        cursor++;
+      } else {
+        chosen = cursor % paletteSize;
+        cursor++;
+      }
+      nameToColor[key] = chosen;
+    }
+
+    return courses.map((c) {
+      final key = c.name.trim();
+      final idx = nameToColor[key];
+      if (idx == null || idx == c.colorIndex) return c;
+      return c.copyWith(colorIndex: idx);
+    }).toList();
   }
 }

@@ -163,5 +163,49 @@ void main() {
       );
       expect(dataWithExempt.coursesForDate(DateTime(2026, 12, 4)), isEmpty);
     });
+
+    test('assigns distinct colors to different course names and identical color to same course name', () {
+      const js1 = CourseItem(
+        id: 'js1',
+        name: '前端开发技术（JsJq）',
+        teacher: '郭源',
+        dayOfWeek: 1,
+        startPeriod: 1,
+        endPeriod: 2,
+        weeks: [15],
+        weeksText: '15周',
+        location: '明辨楼302',
+        colorIndex: 5,
+      );
+      const js2 = CourseItem(
+        id: 'js2',
+        name: '前端开发技术（JsJq）',
+        teacher: '郭源',
+        dayOfWeek: 1,
+        startPeriod: 3,
+        endPeriod: 4,
+        weeks: [15],
+        weeksText: '15周',
+        location: '明辨楼302',
+        colorIndex: 5,
+      );
+      const mathCourse = CourseItem(
+        id: 'math1',
+        name: '高等数学A（一）',
+        teacher: '梁拯',
+        dayOfWeek: 1,
+        startPeriod: 3,
+        endPeriod: 4,
+        weeks: [15],
+        weeksText: '15周',
+        location: '致知楼410',
+        colorIndex: 5, // Simulated hash collision
+      );
+
+      final colored =
+          MergeService.assignDistinctColorsByName([js1, js2, mathCourse]);
+      expect(colored[0].colorIndex, colored[1].colorIndex);
+      expect(colored[0].colorIndex, isNot(colored[2].colorIndex));
+    });
   });
 }

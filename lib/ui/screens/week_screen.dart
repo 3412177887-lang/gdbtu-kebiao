@@ -11,6 +11,7 @@ class WeekScreen extends StatefulWidget {
   final AppRemoteConfig config;
   final void Function(CourseItem course) onCourseTap;
   final VoidCallback onSyncTap;
+  final String? hiddenFlyingCourseId;
 
   const WeekScreen({
     super.key,
@@ -18,15 +19,20 @@ class WeekScreen extends StatefulWidget {
     required this.config,
     required this.onCourseTap,
     required this.onSyncTap,
+    this.hiddenFlyingCourseId,
   });
 
   @override
-  State<WeekScreen> createState() => _WeekScreenState();
+  State<WeekScreen> createState() => WeekScreenState();
 }
 
-class _WeekScreenState extends State<WeekScreen> {
+class WeekScreenState extends State<WeekScreen> {
   late PageController _pageController;
+  final ScrollController _gridScrollController = ScrollController();
+  final GlobalKey _gridCanvasKey = GlobalKey();
   late int _selectedWeek;
+  int _renderedDayCount = 5;
+  String? _pulsingCourseId;
 
   static const double _rowHeight = 60.0;
   static const double _timeColWidth = 38.0;
@@ -44,7 +50,61 @@ class _WeekScreenState extends State<WeekScreen> {
   @override
   void dispose() {
     _pageController.dispose();
+    _gridScrollController.dispose();
     super.dispose();
+  }
+
+  /// Jumps the week grid to a week containing [course] and scrolls vertically
+  /// so the course's target slot is comfortably visible in viewport.
+  Future<void> focusWeekForCourse(CourseItem course) async {
+    final targetWeek = course.weeks.contains(_selectedWeek)
+        ? _selectedWeek
+        : (course.weeks.contains(_currentRealWeek)
+            ? _currentRealWeek
+            : (course.weeks.isNotEmpty ? course.weeks.first : _currentRealWeek));
+    final clamped = targetWeek.clamp(1, widget.data.totalWeeks);
+    if (_selectedWeek != clamped) {
+      setState(() => _selectedWeek = clamped);
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(clamped - 1);
+      }
+    }
+    if (_gridScrollController.hasClients) {
+      final desiredTop = ((course.startPeriod - 2).clamp(0, 9)) * _rowHeight;
+      final maxExtent = _gridScrollController.position.maxScrollExtent;
+      await _gridScrollController.animateTo(
+        desiredTop.clamp(0.0, maxExtent),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  /// Computes exact global screen Rect for [course]'s target cell in the grid.
+  Rect? rectForCourseSlot(CourseItem course) {
+    final box =
+        _gridCanvasKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final origin = box.localToGlobal(Offset.zero);
+    final dayCount =
+        course.dayOfWeek >= 6 ? 7 : (_renderedDayCount < 5 ? 5 : _renderedDayCount);
+    final colWidth = box.size.width / dayCount;
+    final left = origin.dx + (course.dayOfWeek - 1) * colWidth + 2.5;
+    final top = origin.dy + (course.startPeriod - 1) * _rowHeight + 3;
+    final span = (course.endPeriod - course.startPeriod + 1).clamp(1, 11);
+    final height = span * _rowHeight - 6;
+    final width = colWidth - 5;
+    return Rect.fromLTWH(left, top, width, height);
+  }
+
+  void triggerLandPulse(String courseId) {
+    if (!mounted) return;
+    setState(() => _pulsingCourseId = courseId);
+    Future<void>.delayed(const Duration(milliseconds: 520), () {
+      if (mounted && _pulsingCourseId == courseId) {
+        setState(() => _pulsingCourseId = null);
+      }
+    });
   }
 
   void _jumpToWeek(int week) {
@@ -279,6 +339,9 @@ class _WeekScreenState extends State<WeekScreen> {
 
     final hasWeekend = visibleCourses.any((c) => c.dayOfWeek >= 6);
     final dayCount = hasWeekend ? 7 : 5;
+    if (week == _selectedWeek) {
+      _renderedDayCount = dayCount;
+    }
     final maxPeriod = visibleCourses.fold<int>(
       10,
       (prev, c) => c.endPeriod > prev ? c.endPeriod : prev,
@@ -286,7 +349,10 @@ class _WeekScreenState extends State<WeekScreen> {
 
     // Group active courses by exact slot (dayOfWeek, startPeriod) so overlapping
     // courses render cleanly with a "+N" indicator instead of silently burying one.
-    final activeInWeek = visibleCourses.where((c) => c.weeks.contains(week)).toList();
+    final activeInWeek = visibleCourses
+        .where((c) =>
+            c.weeks.contains(week) && c.id != widget.hiddenFlyingCourseId)
+        .toList();
     final nonCurrentInWeek =
         visibleCourses.where((c) => !c.weeks.contains(week)).toList();
 
@@ -376,6 +442,7 @@ class _WeekScreenState extends State<WeekScreen> {
         ),
         Expanded(
           child: SingleChildScrollView(
+            controller: week == _selectedWeek ? _gridScrollController : null,
             padding: const EdgeInsets.fromLTRB(4, 0, 8, 24),
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -423,6 +490,7 @@ class _WeekScreenState extends State<WeekScreen> {
                         ),
                       ),
                       SizedBox(
+                        key: week == _selectedWeek ? _gridCanvasKey : null,
                         width: gridWidth,
                         height: totalHeight,
                         child: Stack(
@@ -531,6 +599,71 @@ class _WeekScreenState extends State<WeekScreen> {
 
     final extraCount = group.length - 1;
     final shortRoom = primary.shortLocation;
+    final isPulsing = _pulsingCourseId == primary.id;
+
+    final bubbleWidget = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(15),
+        border: isPulsing
+            ? Border.all(color: palette.accent, width: 1.6)
+            : null,
+      ),
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                primary.name,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: fgColor,
+                  height: 1.26,
+                ),
+                maxLines: span >= 3 ? 4 : 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (shortRoom.isNotEmpty)
+                Text(
+                  shortRoom,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w500,
+                    color: fgColor.withValues(alpha: 0.78),
+                    height: 1.2,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
+          if (extraCount > 0)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: fgColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '+$extraCount',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: fgColor,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
 
     return Positioned(
       top: top,
@@ -546,67 +679,16 @@ class _WeekScreenState extends State<WeekScreen> {
             widget.onCourseTap(primary);
           }
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    primary.name,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: fgColor,
-                      height: 1.26,
-                    ),
-                    maxLines: span >= 3 ? 4 : 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (shortRoom.isNotEmpty)
-                    Text(
-                      shortRoom,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w500,
-                        color: fgColor.withValues(alpha: 0.78),
-                        height: 1.2,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
-              if (extraCount > 0)
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: fgColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '+$extraCount',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: fgColor,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        child: isPulsing
+            ? TweenAnimationBuilder<double>(
+                tween: Tween(begin: 1.09, end: 1.0),
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.elasticOut,
+                builder: (_, s, child) =>
+                    Transform.scale(scale: s, child: child),
+                child: bubbleWidget,
+              )
+            : bubbleWidget,
       ),
     );
   }

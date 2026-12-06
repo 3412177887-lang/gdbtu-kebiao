@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../models/app_config.dart';
 import '../../models/course.dart';
+import '../widgets/metaballs_loading.dart';
 
 class SyncPayload {
   final List<CourseItem> courses;
@@ -40,11 +41,14 @@ class WebViewSyncScreen extends StatefulWidget {
 class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
   InAppWebViewController? _controller;
   Timer? _probeTimer;
+  Timer? _slowFallbackTimer;
 
-  String _statusText = '正在打开统一身份认证页面...';
-  bool _isAutoNavigating = false;
+  String _statusTitle = '正在连接教务系统';
+  String _statusSubtitle = '全程在本机后台解析，不上传账号密码';
+  bool _hideWebViewWithMetaBalls = true;
+  bool _userForcedWebViewVisible = false;
+  bool _showSlowFallbackButton = false;
   bool _finished = false;
-  bool _showLoginHint = false;
   double _loadProgress = 0;
 
   String? _detectedSemesterName;
@@ -64,15 +68,25 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
   @override
   void initState() {
     super.initState();
-    _statusText = widget.isRefreshMode
-        ? '正在尝试复用登录态自动刷新课表...'
-        : '正在打开统一身份认证页面...';
+    _statusTitle = widget.isRefreshMode ? '正在后台刷新课表' : '正在连接统一身份认证';
+    _armSlowFallbackTimer();
   }
 
   @override
   void dispose() {
     _probeTimer?.cancel();
+    _slowFallbackTimer?.cancel();
     super.dispose();
+  }
+
+  void _armSlowFallbackTimer() {
+    _slowFallbackTimer?.cancel();
+    _showSlowFallbackButton = false;
+    _slowFallbackTimer = Timer(const Duration(seconds: 12), () {
+      if (mounted && _hideWebViewWithMetaBalls && !_finished) {
+        setState(() => _showSlowFallbackButton = true);
+      }
+    });
   }
 
   bool _isAllowedHost(WebUri? uri) {
@@ -85,12 +99,12 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
   void _startPolling() {
     _probeTimer?.cancel();
     _probeTimer = Timer.periodic(
-      const Duration(milliseconds: 950),
+      const Duration(milliseconds: 900),
       (_) => _probePage(),
     );
   }
 
-  Future<void> _navigateOnce(String url, String statusMessage) async {
+  Future<void> _navigateOnce(String url, String title, String subtitle) async {
     final now = DateTime.now();
     if (_lastRedirectedTarget == url &&
         _lastRedirectAt != null &&
@@ -101,9 +115,9 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
     _lastRedirectAt = now;
     if (mounted) {
       setState(() {
-        _isAutoNavigating = true;
-        _showLoginHint = false;
-        _statusText = statusMessage;
+        _hideWebViewWithMetaBalls = true;
+        _statusTitle = title;
+        _statusSubtitle = subtitle;
       });
     }
     await _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
@@ -115,7 +129,6 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
     if (!_isAllowedHost(currentUri)) return;
 
     try {
-      // Inject parser.js only if not yet defined in this page context
       final hasParser = await _controller!.evaluateJavascript(
         source: 'Boolean(window.__GDBTU_PARSER__)',
       );
@@ -137,19 +150,27 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
 
       switch (stage) {
         case 'LOGIN_REQUIRED':
-          setState(() {
-            _isAutoNavigating = false;
-            _showLoginHint = true;
-            _statusText = widget.isRefreshMode
-                ? '登录状态已过期，请在下方重新登录统一身份认证'
-                : '请在下方登录统一身份认证（登录成功后自动同步）';
-          });
+          // Reveal WebView ONLY while the student needs to log in
+          if (_hideWebViewWithMetaBalls) {
+            setState(() {
+              _hideWebViewWithMetaBalls = false;
+              _userForcedWebViewVisible = false;
+              _statusTitle = widget.isRefreshMode
+                  ? '登录态已过期，请重新登录统一身份认证'
+                  : '请登录统一身份认证，登录后后台自动同步';
+            });
+          }
           break;
 
         case 'NAVIGATE':
           final target = state['url'] as String?;
           if (target != null && target.isNotEmpty) {
-            await _navigateOnce(target, '登录成功，正在自动免密进入教务电脑端...');
+            _armSlowFallbackTimer();
+            await _navigateOnce(
+              target,
+              '登录成功，正在进入教务系统',
+              '已切入后台同步，无需任何手动操作',
+            );
           }
           break;
 
@@ -160,14 +181,18 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
             _detectedTotalWeeks = (cal['totalWeeks'] as num?)?.toInt();
             _detectedSemesterName = cal['semesterName'] as String?;
           }
+          final wk = cal?['currentWeek'];
           final target = state['url'] as String?;
+          setState(() {
+            _hideWebViewWithMetaBalls = true;
+            _statusTitle = wk != null ? '已识别当前第 $wk 周' : '已读取本学期校历';
+            _statusSubtitle = '正在后台拉取整学期课程表...';
+          });
           if (target != null && target.isNotEmpty) {
-            final wk = cal?['currentWeek'];
             await _navigateOnce(
               target,
-              wk != null
-                  ? '已识别当前第$wk周，正在拉取整学期课表...'
-                  : '正在直达个人课表页面...',
+              _statusTitle,
+              _statusSubtitle,
             );
           }
           break;
@@ -175,21 +200,27 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
         case 'WAITING_HOMEPAGE':
           _waitingHomepageTicks++;
           setState(() {
-            _isAutoNavigating = true;
-            _statusText = '正在读取校历与当前教学周...';
+            _hideWebViewWithMetaBalls = true;
+            _statusTitle = '正在读取校历与当前教学周';
+            _statusSubtitle = '后台处理中，通常仅需 1~2 秒';
           });
           if (_waitingHomepageTicks >= 5) {
             final fallbackUrl = state['fallbackUrl'] as String?;
             if (fallbackUrl != null && fallbackUrl.isNotEmpty) {
-              await _navigateOnce(fallbackUrl, '正在进入个人课表页面...');
+              await _navigateOnce(
+                fallbackUrl,
+                '正在进入个人课表',
+                '后台解析整学期排课数据...',
+              );
             }
           }
           break;
 
         case 'WAITING_REPORT':
           setState(() {
-            _isAutoNavigating = true;
-            _statusText = '课表已打开，正在解析全学期课程...';
+            _hideWebViewWithMetaBalls = true;
+            _statusTitle = '正在后台解析整学期课表';
+            _statusSubtitle = '马上完成，轻触屏幕可与流体互动';
           });
           break;
 
@@ -215,6 +246,7 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
 
           _finished = true;
           _probeTimer?.cancel();
+          _slowFallbackTimer?.cancel();
           final semName =
               (state['semesterName'] as String?) ?? _detectedSemesterName;
 
@@ -234,7 +266,7 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
         default:
           if (manualTrigger && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('请先完成登录并等待跳转到课表页面')),
+              const SnackBar(content: Text('请先完成登录并等待同步完成')),
             );
           }
       }
@@ -248,8 +280,9 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
     _lastRedirectedTarget = null;
     _waitingHomepageTicks = 0;
     setState(() {
-      _showLoginHint = true;
-      _statusText = '已清除登录态，请重新登录统一身份认证';
+      _hideWebViewWithMetaBalls = false;
+      _userForcedWebViewVisible = false;
+      _statusTitle = '已清除登录态，请重新登录统一身份认证';
     });
     await _controller?.loadUrl(
       urlRequest: URLRequest(url: WebUri(widget.config.urls.entryUrl)),
@@ -259,81 +292,77 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showCover = _hideWebViewWithMetaBalls && !_userForcedWebViewVisible;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isRefreshMode ? '刷新教务课表' : '导入教务课表'),
+        title: Text(widget.isRefreshMode ? '刷新课表' : '同步教务课表'),
         actions: [
-          IconButton(
-            tooltip: '手动提取当前页',
-            icon: const Icon(Icons.download_done_rounded),
-            onPressed: () => _probePage(manualTrigger: true),
-          ),
+          if (!showCover)
+            IconButton(
+              tooltip: '手动提取当前页',
+              icon: const Icon(Icons.download_done_rounded),
+              onPressed: () => _probePage(manualTrigger: true),
+            ),
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'reload') {
                 _controller?.reload();
               } else if (value == 'clear') {
                 _clearCookiesAndRestart();
+              } else if (value == 'toggle_web') {
+                setState(() =>
+                    _userForcedWebViewVisible = !_userForcedWebViewVisible);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'reload', child: Text('刷新网页')),
-              PopupMenuItem(value: 'clear', child: Text('切换账号（清除登录态）')),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'reload', child: Text('重新加载')),
+              const PopupMenuItem(value: 'clear', child: Text('切换账号（清除登录态）')),
+              PopupMenuItem(
+                value: 'toggle_web',
+                child: Text(showCover ? '查看后台原网页' : '切回流体加载页'),
+              ),
             ],
           ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: _showLoginHint
-                ? scheme.primaryContainer
-                : scheme.surfaceContainerHighest,
-            child: Row(
-              children: [
-                if (_isAutoNavigating)
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: scheme.primary,
-                    ),
-                  )
-                else
-                  Icon(
-                    _showLoginHint
-                        ? Icons.verified_user_outlined
-                        : Icons.sync_rounded,
-                    size: 18,
-                    color: _showLoginHint
-                        ? scheme.onPrimaryContainer
-                        : scheme.primary,
-                  ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _statusText,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: _showLoginHint
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurface,
-                    ),
+          // Underlying live WebView (always mounted so login & background parsing run seamlessly)
+          Column(
+            children: [
+              if (!showCover)
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  color: scheme.primaryContainer,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 18,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _statusTitle,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          if (_loadProgress > 0 && _loadProgress < 1)
-            LinearProgressIndicator(value: _loadProgress, minHeight: 2),
-          Expanded(
-            child: Stack(
-              children: [
-                InAppWebView(
+              if (!showCover && _loadProgress > 0 && _loadProgress < 1)
+                LinearProgressIndicator(value: _loadProgress, minHeight: 2),
+              Expanded(
+                child: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(_initialUrl)),
                   initialSettings: InAppWebViewSettings(
                     javaScriptEnabled: true,
@@ -365,46 +394,101 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
                     return false;
                   },
                 ),
-                if (_isAutoNavigating)
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 20,
-                    child: Material(
-                      elevation: 6,
-                      borderRadius: BorderRadius.circular(14),
-                      color: scheme.inverseSurface,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+              ),
+            ],
+          ),
+
+          // Full-screen React Bits MetaBalls background-sync cover
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !showCover,
+              child: AnimatedOpacity(
+                opacity: showCover ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                child: Container(
+                  color: isDark
+                      ? const Color(0xFF0E1117)
+                      : const Color(0xFF0F172A),
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        const Spacer(),
+                        SizedBox(
+                          height: 360,
+                          width: double.infinity,
+                          child: MetaBallsCanvas(
+                            color: Colors.white,
+                            ballCount: 15,
+                            speed: 0.34,
+                            animationSize: 30,
+                            stickiness: 0.5,
+                            stretch: 0.5,
+                            wobble: 0.5,
+                            cursorBallSize: 3.0,
+                            clickBurst: true,
+                            intro: true,
+                          ),
                         ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: scheme.onInverseSurface,
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 28),
+                          child: Column(
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                child: Text(
+                                  _statusTitle,
+                                  key: ValueKey(_statusTitle),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
+                              const SizedBox(height: 8),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                child: Text(
+                                  _statusSubtitle,
+                                  key: ValueKey(_statusSubtitle),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.65),
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        if (_showSlowFallbackButton)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 18),
+                            child: TextButton(
+                              onPressed: () => setState(
+                                () => _userForcedWebViewVisible = true,
+                              ),
                               child: Text(
-                                '自动同步中，请稍候 1~2 秒...',
+                                '加载较慢？点此查看教务原网页',
                                 style: TextStyle(
-                                  color: scheme.onInverseSurface,
+                                  color: Colors.white.withValues(alpha: 0.72),
                                   fontSize: 13,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
+                          )
+                        else
+                          const SizedBox(height: 44),
+                      ],
                     ),
                   ),
-              ],
+                ),
+              ),
             ),
           ),
         ],
