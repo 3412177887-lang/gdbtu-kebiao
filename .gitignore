@@ -16,3 +16,11 @@ build/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Release signing secrets (NEVER commit!)
+.signing/
+*.jks
+*.p12
+*.keystore
+key.properties
+preview/

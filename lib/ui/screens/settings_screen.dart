@@ -52,8 +52,11 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
+  static String? _autoPromptedVersion;
+
   LocalAppInfo _appInfo = LocalAppInfo.fallback;
   ReminderDiagnostics _diag = ReminderDiagnostics.fallback;
+  ReleaseInfo? _availableUpdate;
   bool _checkingUpdate = false;
   bool _syncingCalendar = false;
 
@@ -62,6 +65,26 @@ class _SettingsScreenState extends State<SettingsScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadAppInfo();
+    _checkUpdateOnSettingsEntry();
+  }
+
+  Future<void> _checkUpdateOnSettingsEntry() async {
+    final res = await UpdateService.checkForUpdate();
+    if (!mounted) return;
+    setState(() {
+      _appInfo = res.localInfo;
+      _availableUpdate = res.hasUpdate ? res.remote : null;
+    });
+    if (res.hasUpdate &&
+        res.remote != null &&
+        _autoPromptedVersion != res.remote!.version) {
+      _autoPromptedVersion = res.remote!.version;
+      await showUpdateDialog(
+        context,
+        release: res.remote!,
+        localInfo: res.localInfo,
+      );
+    }
   }
 
   @override
@@ -135,6 +158,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     setState(() {
       _checkingUpdate = false;
       _appInfo = res.localInfo;
+      _availableUpdate = res.hasUpdate ? res.remote : null;
     });
 
     if (res.hasUpdate && res.remote != null) {
@@ -743,9 +767,36 @@ class _SettingsScreenState extends State<SettingsScreen>
               children: [
                 ListTile(
                   leading: const Icon(Icons.system_update_rounded),
-                  title: const Text('检查软件更新'),
+                  title: Row(
+                    children: [
+                      const Text('检查软件更新'),
+                      if (_availableUpdate != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF22C55E).withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            '新版 v${_availableUpdate!.version}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF22C55E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                   subtitle: Text(
-                    '当前版本 v${_appInfo.versionName} (${_appInfo.versionCode}) · 支持应用内直装新版',
+                    _availableUpdate != null
+                        ? '当前 v${_appInfo.versionName} · 点击立即更新至 v${_availableUpdate!.version}'
+                        : '当前版本 v${_appInfo.versionName} (${_appInfo.versionCode}) · 支持应用内直装新版',
                   ),
                   trailing: _checkingUpdate
                       ? const SizedBox(

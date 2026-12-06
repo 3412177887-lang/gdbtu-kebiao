@@ -73,7 +73,61 @@ function patchAndroidGradle() {
     }
   }
 
-  // 5. Add desugar_jdk_libs dependency
+  // 5. Configure permanent Release Keystore signing when android/key.properties is present
+  const keyPropsPath = path.join(rootDir, 'android/key.properties');
+  if (fs.existsSync(keyPropsPath) && !content.includes('keystoreProperties')) {
+    if (isKts) {
+      const ktsHeader = `val keystoreProperties = java.util.Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) {
+        load(java.io.FileInputStream(f))
+    }
+}
+
+`;
+      const ktsSigning = `    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+            storePassword = keystoreProperties.getProperty("storePassword")
+        }
+    }
+    buildTypes {`;
+      content = ktsHeader + content;
+      content = content.replace(/buildTypes\s*\{/, ktsSigning);
+      content = content.replace(
+        /signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)/,
+        'signingConfig = signingConfigs.getByName("release")'
+      );
+    } else {
+      const groovyHeader = `def keystoreProperties = new java.util.Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new java.io.FileInputStream(keystorePropertiesFile))
+}
+
+`;
+      const groovySigning = `    signingConfigs {
+        release {
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+            storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+            storePassword keystoreProperties['storePassword']
+        }
+    }
+    buildTypes {`;
+      content = groovyHeader + content;
+      content = content.replace(/buildTypes\s*\{/, groovySigning);
+      content = content.replace(
+        /signingConfig\s*=?\s*signingConfigs\.debug/,
+        'signingConfig = signingConfigs.release'
+      );
+    }
+    console.log('Configured permanent Release Keystore signing from android/key.properties');
+  }
+
+  // 6. Add desugar_jdk_libs dependency
   if (!content.includes('desugar_jdk_libs')) {
     const depLine = isKts
       ? '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'

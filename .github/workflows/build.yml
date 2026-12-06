@@ -39,6 +39,27 @@ jobs:
       - name: Bootstrap Android & iOS platform shells
         run: flutter create --org com.arousx --project-name gdbtu_kebiao --platforms android,ios .
 
+      - name: Configure Android Release Keystore (when secrets are set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > android/app/release.jks
+            cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=release.jks
+          EOF
+            keytool -list -keystore android/app/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            echo "Release keystore verified and configured (alias: $KEY_ALIAS)"
+          else
+            echo "KEYSTORE_BASE64 secret not set; falling back to debug signing"
+          fi
+
       - name: Apply Android Widgets, desugaring & manifest patches
         run: node scripts/prepare_native.mjs
 
