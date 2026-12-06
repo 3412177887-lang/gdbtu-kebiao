@@ -94,7 +94,7 @@ function patchAndroidGradle() {
         }
     }
     buildTypes {`;
-      content = ktsHeader + content;
+      content = content.replace(/^android\s*\{/m, `${ktsHeader}android {`);
       content = content.replace(/buildTypes\s*\{/, ktsSigning);
       content = content.replace(
         /signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)/,
@@ -117,7 +117,7 @@ if (keystorePropertiesFile.exists()) {
         }
     }
     buildTypes {`;
-      content = groovyHeader + content;
+      content = content.replace(/^android\s*\{/m, `${groovyHeader}android {`);
       content = content.replace(/buildTypes\s*\{/, groovySigning);
       content = content.replace(
         /signingConfig\s*=?\s*signingConfigs\.debug/,
