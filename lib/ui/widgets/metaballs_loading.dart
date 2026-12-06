@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-/// Native Flutter port of React Bits <MetaBalls /> with compact proportions and
+/// Native Flutter port of React Bits `<MetaBalls />` with compact proportions and
 /// a physical fluid-coalesce state: when [completed] becomes true, all orbiting
 /// metaballs smoothly spring onto a checkmark path and merge into a glowing
 /// emerald green liquid checkmark.
