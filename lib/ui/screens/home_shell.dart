@@ -32,7 +32,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _defaultAuroraStops = [
     Color(0xFF10B981),
     Color(0xFF3B82F6),
-    Color(0xFFFFFFFF),
+    Color(0xFF8B5CF6),
   ];
 
   @override
@@ -319,7 +319,7 @@ class _HomeShellState extends State<HomeShell> {
                 heightFraction: 0.45,
                 speed: 1.0,
                 glow: 0.6,
-                opacity: isDark ? 0.85 : 0.65,
+                opacity: isDark ? 0.90 : 0.72,
                 lightMode: !isDark,
               ),
             ),
