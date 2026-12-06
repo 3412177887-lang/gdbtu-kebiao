@@ -25,7 +25,7 @@ struct ScheduleProvider: TimelineProvider {
     func placeholder(in context: Context) -> ScheduleEntry {
         ScheduleEntry(
             date: Date(),
-            header: "广工商课表",
+            header: "GClass 课刻",
             badge: "下一节课",
             nextTitle: "前端开发技术",
             nextRoom: "明辨楼302",
@@ -46,7 +46,7 @@ struct ScheduleProvider: TimelineProvider {
 
     private func loadEntry() -> ScheduleEntry {
         let defaults = UserDefaults(suiteName: appGroupId)
-        let header = defaults?.string(forKey: "widget_header") ?? "广工商课表"
+        let header = defaults?.string(forKey: "widget_header") ?? "GClass 课刻"
         let badge = defaults?.string(forKey: "widget_next_badge") ?? "未同步"
         let nextTitle = defaults?.string(forKey: "widget_next_title") ?? "点我导入课表"
         let nextRoom = defaults?.string(forKey: "widget_next_room") ?? "首次登录自动同步"
@@ -157,7 +157,7 @@ struct GdbtuKebiaoWidgets: Widget {
         StaticConfiguration(kind: kind, provider: ScheduleProvider()) { entry in
             GdbtuWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("广工商课表")
+        .configurationDisplayName("GClass 课刻")
         .description("在桌面直接查看下一节课或今日剩余课程")
         .supportedFamilies([.systemSmall, .systemMedium])
     }

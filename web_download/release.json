@@ -1,10 +1,10 @@
 {
-  "appName": "广工商课表",
+  "appName": "GClass 课刻",
   "version": "1.0.0",
   "buildDate": "2026-12-06",
   "minAndroid": "Android 7.0+",
   "apkUrl": "./gdbtu-kebiao.apk",
-  "downloadFilename": "广工商课表-v1.0.0.apk",
+  "downloadFilename": "GClass-课刻-v1.0.0.apk",
   "fallbackSizeText": "Android 通用版",
   "notes": [
     "今日优先主页 + 动态课程渐变 Hero 卡片与上课倒计时",

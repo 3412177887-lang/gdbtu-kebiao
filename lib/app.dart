@@ -257,7 +257,7 @@ class _GdbtuKebiaoAppState extends State<GdbtuKebiaoApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '广工商课表',
+      title: 'GClass 课刻',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

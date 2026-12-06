@@ -15,7 +15,7 @@ class NextClassWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         val prefs = HomeWidgetPlugin.getData(context)
-        val badge = prefs.getString("widget_next_badge", "广工商课表") ?: "广工商课表"
+        val badge = prefs.getString("widget_next_badge", "GClass 课刻") ?: "GClass 课刻"
         val title = prefs.getString("widget_next_title", "点我导入课表") ?: "点我导入课表"
         val room = prefs.getString("widget_next_room", "首次登录自动同步") ?: "首次登录自动同步"
         val time = prefs.getString("widget_next_time", "之后离线秒开") ?: "之后离线秒开"

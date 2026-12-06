@@ -79,7 +79,7 @@ function patchAndroidManifest() {
   let xml = fs.readFileSync(manifestPath, 'utf8');
 
   // App display name
-  xml = xml.replace(/android:label="[^"]*"/, 'android:label="广工商课表"');
+  xml = xml.replace(/android:label="[^"]*"/, 'android:label="GClass 课刻"');
 
   // Permissions before <application
   const perms = [
@@ -161,10 +161,18 @@ function patchIosPlist() {
   let plist = fs.readFileSync(plistPath, 'utf8');
   plist = plist.replace(
     /<key>CFBundleDisplayName<\/key>\s*<string>[^<]*<\/string>/,
-    '<key>CFBundleDisplayName</key>\n\t<string>广工商课表</string>'
+    '<key>CFBundleDisplayName</key>\n\t<string>GClass 课刻</string>'
   );
   fs.writeFileSync(plistPath, plist, 'utf8');
   console.log('Patched ios/Runner/Info.plist');
+}
+
+function copyIosIcons() {
+  const src = path.join(rootDir, 'native/ios/AppIcon.appiconset');
+  const dst = path.join(rootDir, 'ios/Runner/Assets.xcassets/AppIcon.appiconset');
+  if (!fs.existsSync(src) || !fs.existsSync(path.join(rootDir, 'ios/Runner'))) return;
+  copyDirRecursive(src, dst);
+  console.log('Copied iOS AppIcon set');
 }
 
 function removeDefaultWidgetTest() {
@@ -180,4 +188,5 @@ copyAndroidWidgets();
 patchAndroidGradle();
 patchAndroidManifest();
 patchIosPlist();
+copyIosIcons();
 console.log('Native preparation complete!');

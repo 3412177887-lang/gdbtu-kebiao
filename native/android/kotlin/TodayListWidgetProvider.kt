@@ -17,7 +17,7 @@ class TodayListWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         val prefs = HomeWidgetPlugin.getData(context)
-        val header = prefs.getString("widget_header", "广工商课表") ?: "广工商课表"
+        val header = prefs.getString("widget_header", "GClass 课刻") ?: "GClass 课刻"
         val listJson = prefs.getString("widget_list_json", "[]") ?: "[]"
 
         val items = mutableListOf<Triple<String, String, String>>()

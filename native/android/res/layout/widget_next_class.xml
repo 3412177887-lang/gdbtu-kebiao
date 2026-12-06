@@ -24,7 +24,7 @@
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="2"
-        android:text="广工商课表"
+        android:text="GClass 课刻"
         android:textColor="#18181B"
         android:textSize="15sp"
         android:textStyle="bold" />

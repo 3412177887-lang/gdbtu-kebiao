@@ -45,7 +45,7 @@ class WidgetService {
       if (!data.hasAnyCourses) {
         await _saveAll({
           'widget_mode': 'empty',
-          'widget_header': '广工商课表',
+          'widget_header': 'GClass 课刻',
           'widget_next_badge': '未同步',
           'widget_next_title': '点我导入课表',
           'widget_next_room': '首次登录自动同步',

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "configVersion": "2026.12.06.3",
+  "configVersion": "2026.12.06.4",
   "school": {
     "id": "gdbtu",
     "name": "广东工商职业技术大学",
-    "shortName": "广工商课表"
+    "shortName": "GClass 课刻"
   },
   "urls": {
     "entryUrl": "https://vpn.gdbtu.edu.cn/",
