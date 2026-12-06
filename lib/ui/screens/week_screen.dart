@@ -318,9 +318,11 @@ class WeekScreenState extends State<WeekScreen> {
         Expanded(
           child: PageView.builder(
             controller: _pageController,
+            physics: const BouncingScrollPhysics(),
             itemCount: widget.data.totalWeeks,
             onPageChanged: (idx) => setState(() => _selectedWeek = idx + 1),
-            itemBuilder: (context, idx) => _buildWeekGrid(context, idx + 1),
+            itemBuilder: (context, idx) =>
+                RepaintBoundary(child: _buildWeekGrid(context, idx + 1)),
           ),
         ),
       ],
@@ -443,6 +445,9 @@ class WeekScreenState extends State<WeekScreen> {
         Expanded(
           child: SingleChildScrollView(
             controller: week == _selectedWeek ? _gridScrollController : null,
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             padding: const EdgeInsets.fromLTRB(4, 0, 8, 24),
             child: LayoutBuilder(
               builder: (context, constraints) {

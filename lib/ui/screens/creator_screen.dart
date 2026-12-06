@@ -65,6 +65,9 @@ class CreatorScreen extends StatelessWidget {
           backgroundColor: Colors.transparent,
           appBar: AppBar(title: const Text('关于制作者')),
           body: ListView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
             children: [
               // Creator Avatar & Signature Hero
@@ -86,7 +89,7 @@ class CreatorScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(26),
                         gradient: const LinearGradient(
                           colors: [
                             Color(0xFF10B981),
@@ -98,22 +101,21 @@ class CreatorScreen extends StatelessWidget {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF3B82F6).withValues(alpha: 0.3),
-                            blurRadius: 22,
+                            color: const Color(0xFF3B82F6).withValues(alpha: 0.28),
+                            blurRadius: 20,
                             offset: const Offset(0, 8),
                           ),
                         ],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          width: 104,
-                          height: 104,
-                          color: const Color(0xFF0B0E17),
+                        borderRadius: BorderRadius.circular(22),
+                        child: SizedBox(
+                          width: 96,
+                          height: 96,
                           child: Image.asset(
                             'assets/images/creator_avatar.png',
                             fit: BoxFit.cover,
-                            filterQuality: FilterQuality.medium,
+                            filterQuality: FilterQuality.none,
                           ),
                         ),
                       ),
@@ -177,18 +179,10 @@ class CreatorScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: Container(
+                      leading: const SizedBox(
                         width: 38,
                         height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: const Icon(
-                          Icons.language_rounded,
-                          color: Color(0xFF38BDF8),
-                          size: 20,
-                        ),
+                        child: CustomPaint(painter: _ArousxLogoPainter()),
                       ),
                       title: const Text(
                         '个人官网',
@@ -204,18 +198,10 @@ class CreatorScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1),
                     ListTile(
-                      leading: Container(
+                      leading: const SizedBox(
                         width: 38,
                         height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: const Icon(
-                          Icons.code_rounded,
-                          color: Color(0xFFA78BFA),
-                          size: 20,
-                        ),
+                        child: CustomPaint(painter: _GitHubOctocatPainter()),
                       ),
                       title: const Text(
                         'GitHub 主页',
@@ -280,4 +266,128 @@ class CreatorScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Exact vector mark of arousx.fun (`viewBox 0 0 36 36`):
+/// `#0B0E17` rounded box + `#EDEDED` outer A + `#38BDF8` sky-blue inner chevron.
+class _ArousxLogoPainter extends CustomPainter {
+  const _ArousxLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 36.0;
+    final sy = size.height / 36.0;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    final rect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(1, 1, 34, 34),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(rect, Paint()..color = const Color(0xFF0B0E17));
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.22)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    final outerA = Path()
+      ..moveTo(9.5, 26.5)
+      ..lineTo(17.2, 9.5)
+      ..quadraticBezierTo(18.0, 8.3, 18.8, 9.5)
+      ..lineTo(26.5, 26.5);
+    canvas.drawPath(
+      outerA,
+      Paint()
+        ..color = const Color(0xFFEDEDED)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    final innerChevron = Path()
+      ..moveTo(12.2, 21.5)
+      ..lineTo(18.0, 16.2)
+      ..lineTo(23.8, 21.5);
+    canvas.drawPath(
+      innerChevron,
+      Paint()
+        ..color = const Color(0xFF38BDF8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Official GitHub Octocat mark inside a sleek `#181717` rounded square.
+class _GitHubOctocatPainter extends CustomPainter {
+  const _GitHubOctocatPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 36.0;
+    final sy = size.height / 36.0;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    final rect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(1, 1, 34, 34),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(rect, Paint()..color = const Color(0xFF181717));
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.18)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    // Official 24x24 GitHub Octocat path centered inside 36x36 (offset 6,6)
+    canvas.translate(6.0, 6.2);
+    final p = Path()
+      ..moveTo(12.0, 0.297)
+      ..cubicTo(5.37, 0.297, 0.0, 5.67, 0.0, 12.297)
+      ..cubicTo(0.0, 17.6, 3.438, 22.097, 8.205, 23.682)
+      ..cubicTo(8.805, 23.795, 9.025, 23.424, 9.025, 23.105)
+      ..cubicTo(9.025, 22.82, 9.015, 22.065, 9.01, 21.065)
+      ..cubicTo(5.672, 21.789, 4.968, 19.455, 4.968, 19.455)
+      ..cubicTo(4.422, 18.07, 3.633, 17.7, 3.633, 17.7)
+      ..cubicTo(2.546, 16.956, 3.717, 16.971, 3.717, 16.971)
+      ..cubicTo(4.922, 17.055, 5.555, 18.207, 5.555, 18.207)
+      ..cubicTo(6.625, 20.042, 8.364, 19.512, 9.05, 19.205)
+      ..cubicTo(9.158, 18.429, 9.467, 17.9, 9.81, 17.6)
+      ..cubicTo(7.145, 17.3, 4.344, 16.268, 4.344, 11.67)
+      ..cubicTo(4.344, 10.36, 4.809, 9.29, 5.579, 8.45)
+      ..cubicTo(5.444, 8.147, 5.039, 6.927, 5.684, 5.274)
+      ..cubicTo(5.684, 5.274, 6.689, 4.952, 8.984, 6.504)
+      ..cubicTo(9.944, 6.237, 10.964, 6.105, 11.984, 6.098)
+      ..cubicTo(13.004, 6.105, 14.024, 6.237, 14.984, 6.504)
+      ..cubicTo(17.264, 4.952, 18.269, 5.274, 18.269, 5.274)
+      ..cubicTo(18.914, 6.927, 18.509, 8.147, 18.389, 8.45)
+      ..cubicTo(19.154, 9.29, 19.619, 10.36, 19.619, 11.67)
+      ..cubicTo(19.619, 16.28, 16.814, 17.295, 14.144, 17.59)
+      ..cubicTo(14.564, 17.95, 14.954, 18.686, 14.954, 19.81)
+      ..cubicTo(14.954, 21.416, 14.939, 22.706, 14.939, 23.096)
+      ..cubicTo(14.939, 23.411, 15.149, 23.786, 15.764, 23.666)
+      ..cubicTo(20.565, 22.092, 24.0, 17.592, 24.0, 12.297)
+      ..cubicTo(24.0, 5.67, 18.627, 0.297, 12.0, 0.297)
+      ..close();
+
+    canvas.drawPath(p, Paint()..color = Colors.white);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -89,6 +89,9 @@ class _TodayScreenState extends State<TodayScreen> {
             : (view.weekNumber < 1 ? '未开学' : '已结课');
 
     return ListView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
       children: [
         // Top header matching V1 layout + Today/Tomorrow SegmentedButton
@@ -661,20 +664,7 @@ class _TodayScreenState extends State<TodayScreen> {
       ),
     );
 
-    if (reduceMotion) return card;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 200 + (index.clamp(0, 5) * 35)),
-      curve: Curves.easeOutCubic,
-      builder: (_, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, (1 - t) * 8),
-          child: child,
-        ),
-      ),
-      child: card,
-    );
+    return RepaintBoundary(child: card);
   }
 
   Widget _badge(String text, Color bg, Color fg) {

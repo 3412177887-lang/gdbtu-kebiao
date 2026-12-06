@@ -324,6 +324,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('课表设置')),
       body: ListView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           _sectionTitle(context, '课前提醒'),
@@ -556,6 +559,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Image.asset(
                         'assets/images/creator_avatar.png',
                         fit: BoxFit.cover,
+                        filterQuality: FilterQuality.none,
                       ),
                     ),
                   ),

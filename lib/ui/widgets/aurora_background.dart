@@ -1,14 +1,16 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
-/// Impeller-safe, zero-flicker native Flutter Aurora curtain hanging from the
-/// top of the viewport (`colorStops: [#10b981, #3b82f6, #ffffff]`).
+/// Impeller-safe, ultra-lightweight, zero-flicker Flutter Aurora curtain.
 ///
-/// Uses pure single-pass `ui.Gradient.radial` ribbons with `BlendMode.srcOver`
-/// and `CustomPainter(repaint: ...)` (no `saveLayer`, no `BlendMode.dstIn`,
-/// no `MaskFilter.blur`, and no per-frame `setState`), preventing Android
-/// Impeller Vulkan offscreen-texture flickering while keeping GPU cost minimal.
+/// Key mobile performance guarantees (90Hz / 120Hz butter-smooth scrolling):
+/// - Zero `saveLayer`, zero `BlendMode.dstIn`, zero `MaskFilter.blur`
+/// - Clipped strictly to the top curtain band so lower screen pixels cost 0 GPU
+/// - Only 3 overlapping radial blooms (low fragment overdraw)
+/// - Throttled ~30fps background repaint via `ValueNotifier` + `RepaintBoundary`
+///   so foreground scrolling & taps always get full 60/90/120Hz GPU headroom.
 class AuroraBackground extends StatefulWidget {
   final List<Color> colorStops;
   final double amplitude;
@@ -42,59 +44,57 @@ class AuroraBackground extends StatefulWidget {
 }
 
 class _AuroraBackgroundState extends State<AuroraBackground>
-    with TickerProviderStateMixin {
-  late final AnimationController _loopController;
-  late final AnimationController _introController;
-  late final Listenable _repaint;
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  final ValueNotifier<double> _phase = ValueNotifier<double>(0.0);
+  double _reveal = 1.0;
+  Duration _lastPaint = Duration.zero;
+  Duration _lastTick = Duration.zero;
+
+  static const int _minFrameUs = 33000; // ~30fps background drift
 
   @override
   void initState() {
     super.initState();
-    final periodMs = (20000 / widget.speed.clamp(0.2, 3.0)).round();
-    _loopController = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: periodMs),
-    )..repeat();
-
-    _introController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-      value: widget.intro ? 0.0 : 1.0,
-    );
-    if (widget.intro) {
-      _introController.forward();
-    }
-
-    _repaint = Listenable.merge([_loopController, _introController]);
-  }
-
-  @override
-  void didUpdateWidget(covariant AuroraBackground oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.speed != widget.speed) {
-      final periodMs = (20000 / widget.speed.clamp(0.2, 3.0)).round();
-      _loopController.duration = Duration(milliseconds: periodMs);
-      if (_loopController.isAnimating) {
-        _loopController.repeat();
-      }
-    }
+    _reveal = widget.intro ? 0.0 : 1.0;
+    _ticker = createTicker(_onTick)..start();
   }
 
   @override
   void dispose() {
-    _loopController.dispose();
-    _introController.dispose();
+    _ticker.dispose();
+    _phase.dispose();
     super.dispose();
+  }
+
+  void _onTick(Duration elapsed) {
+    final dtUs = _lastTick == Duration.zero
+        ? 16667
+        : (elapsed - _lastTick).inMicroseconds;
+    _lastTick = elapsed;
+
+    // Throttle background aurora repaints to ~30fps to preserve 120Hz UI headroom
+    if (_lastPaint != Duration.zero &&
+        (elapsed - _lastPaint).inMicroseconds < _minFrameUs) {
+      return;
+    }
+    _lastPaint = elapsed;
+
+    final dt = (dtUs / 1e6).clamp(0.004, 0.08);
+    if (_reveal < 1.0) {
+      _reveal = (_reveal + dt / 1.2).clamp(0.0, 1.0);
+    }
+    _phase.value = (_phase.value + dt * 0.32 * widget.speed) % (math.pi * 2);
   }
 
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.of(context).disableAnimations;
-    if (reduce && _loopController.isAnimating) {
-      _loopController.stop();
-      _introController.value = 1.0;
-    } else if (!reduce && !_loopController.isAnimating) {
-      _loopController.repeat();
+    if (reduce && _ticker.isActive) {
+      _ticker.stop();
+      _reveal = 1.0;
+    } else if (!reduce && !_ticker.isActive) {
+      _ticker.start();
     }
 
     final effectiveOpacity =
@@ -105,9 +105,8 @@ class _AuroraBackgroundState extends State<AuroraBackground>
         child: CustomPaint(
           size: Size.infinite,
           painter: _AuroraPainter(
-            repaint: _repaint,
-            loopAnimation: _loopController,
-            introAnimation: _introController,
+            phaseNotifier: _phase,
+            revealGetter: () => reduce ? 1.0 : _reveal,
             reduceMotion: reduce,
             colorStops: widget.colorStops,
             amplitude: widget.amplitude,
@@ -124,8 +123,8 @@ class _AuroraBackgroundState extends State<AuroraBackground>
 }
 
 class _AuroraPainter extends CustomPainter {
-  final Animation<double> loopAnimation;
-  final Animation<double> introAnimation;
+  final ValueNotifier<double> phaseNotifier;
+  final double Function() revealGetter;
   final bool reduceMotion;
   final List<Color> colorStops;
   final double amplitude;
@@ -136,9 +135,8 @@ class _AuroraPainter extends CustomPainter {
   final bool lightMode;
 
   _AuroraPainter({
-    required super.repaint,
-    required this.loopAnimation,
-    required this.introAnimation,
+    required this.phaseNotifier,
+    required this.revealGetter,
     required this.reduceMotion,
     required this.colorStops,
     required this.amplitude,
@@ -147,7 +145,7 @@ class _AuroraPainter extends CustomPainter {
     required this.glow,
     required this.opacity,
     required this.lightMode,
-  });
+  }) : super(repaint: phaseNotifier);
 
   Color _sampleStop(double t) {
     final stops = colorStops.length >= 2
@@ -178,11 +176,11 @@ class _AuroraPainter extends CustomPainter {
         1.0,
         [
           color.withValues(alpha: a),
-          color.withValues(alpha: a * 0.56),
-          color.withValues(alpha: a * 0.16),
+          color.withValues(alpha: a * 0.52),
+          color.withValues(alpha: a * 0.14),
           color.withValues(alpha: 0.0),
         ],
-        const [0.0, 0.34, 0.70, 1.0],
+        const [0.0, 0.36, 0.72, 1.0],
       );
 
     canvas.save();
@@ -196,75 +194,59 @@ class _AuroraPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
-    final revealRaw = reduceMotion ? 1.0 : introAnimation.value;
-    final reveal = 1.0 - math.pow(1.0 - revealRaw, 3).toDouble();
+    final rRaw = revealGetter();
+    final reveal = 1.0 - math.pow(1.0 - rRaw, 3).toDouble();
     if (reveal <= 0.001) return;
 
-    // Integer-multiple periodic phase -> zero seam on repeat wrap
-    final theta = reduceMotion ? 0.6 : loopAnimation.value * math.pi * 2;
+    final theta = reduceMotion ? 0.6 : phaseNotifier.value;
     final curtainH = size.height * heightFraction * (0.45 + 0.55 * reveal);
-    final softness = 0.85 + blend * 0.35 + glow * 0.25;
-    final swayScale = 0.09 * amplitude.clamp(0.2, 2.0);
+    final softness = 0.88 + blend * 0.28 + glow * 0.20;
+    final sway = 0.09 * amplitude.clamp(0.2, 1.8);
 
-    // 1. Soft atmospheric base canopy across the top edge (3 anchor blooms)
-    _drawEllipticalGlow(
-      canvas,
-      center: Offset(
-        size.width * (0.14 + math.sin(theta) * swayScale * 0.6),
-        -curtainH * 0.06,
-      ),
-      radiusX: size.width * 0.72 * softness,
-      radiusY: curtainH * 0.95 * softness,
-      color: _sampleStop(0.05),
-      peakAlpha: opacity * reveal * 0.34,
+    // Clip strictly to top curtain band so bottom ~55% of viewport has 0 GPU cost
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTWH(0, 0, size.width, math.min(size.height, curtainH * 1.25)),
     );
 
+    // 3 lightweight overlapping aurora blooms (Emerald -> Sapphire -> Icy Crest)
     _drawEllipticalGlow(
       canvas,
       center: Offset(
-        size.width * (0.54 + math.cos(theta) * swayScale * 0.7),
+        size.width * (0.16 + math.sin(theta) * sway),
         -curtainH * 0.04,
       ),
-      radiusX: size.width * 0.76 * softness,
-      radiusY: curtainH * 1.02 * softness,
-      color: _sampleStop(0.50),
-      peakAlpha: opacity * reveal * 0.36,
+      radiusX: size.width * 0.66 * softness,
+      radiusY: curtainH * 0.96 * softness,
+      color: _sampleStop(0.08),
+      peakAlpha: opacity * reveal * 0.44,
     );
 
     _drawEllipticalGlow(
       canvas,
       center: Offset(
-        size.width * (0.90 + math.sin(theta + 1.8) * swayScale * 0.5),
-        -curtainH * 0.10,
+        size.width * (0.56 + math.cos(theta) * sway),
+        -curtainH * 0.02,
       ),
-      radiusX: size.width * 0.62 * softness,
-      radiusY: curtainH * 0.82 * softness,
-      color: _sampleStop(0.92),
-      peakAlpha: opacity * reveal * (lightMode ? 0.22 : 0.24),
+      radiusX: size.width * 0.70 * softness,
+      radiusY: curtainH * 1.02 * (0.94 + 0.08 * math.sin(theta * 2)) * softness,
+      color: _sampleStop(0.50),
+      peakAlpha: opacity * reveal * 0.46,
     );
 
-    // 2. Flowing foreground aurora ribbons (smoothly swaying & breathing)
-    const ribbonSpecs = [
-      (baseX: 0.18, colorT: 0.12, freqX: 1, freqY: 2, phase: 0.0, rx: 0.44, ry: 0.88, alpha: 0.32),
-      (baseX: 0.46, colorT: 0.42, freqX: 2, freqY: 1, phase: 1.4, rx: 0.48, ry: 0.96, alpha: 0.34),
-      (baseX: 0.72, colorT: 0.68, freqX: 1, freqY: 2, phase: 2.9, rx: 0.42, ry: 0.84, alpha: 0.28),
-      (baseX: 0.88, colorT: 0.96, freqX: 2, freqY: 1, phase: 4.1, rx: 0.36, ry: 0.68, alpha: 0.20),
-    ];
+    _drawEllipticalGlow(
+      canvas,
+      center: Offset(
+        size.width * (0.90 + math.sin(theta + 1.8) * sway * 0.7),
+        -curtainH * 0.08,
+      ),
+      radiusX: size.width * 0.56 * softness,
+      radiusY: curtainH * 0.78 * softness,
+      color: _sampleStop(0.94),
+      peakAlpha: opacity * reveal * (lightMode ? 0.24 : 0.28),
+    );
 
-    for (final rb in ribbonSpecs) {
-      final dx = math.sin(theta * rb.freqX + rb.phase) * swayScale;
-      final breathe = 0.88 + 0.14 * math.cos(theta * rb.freqY + rb.phase * 0.7);
-      final dropY = curtainH * (0.04 + 0.06 * math.sin(theta + rb.phase));
-
-      _drawEllipticalGlow(
-        canvas,
-        center: Offset(size.width * (rb.baseX + dx), dropY),
-        radiusX: size.width * rb.rx * (0.9 + blend * 0.22),
-        radiusY: curtainH * rb.ry * breathe * (0.9 + glow * 0.18),
-        color: _sampleStop(rb.colorT),
-        peakAlpha: opacity * reveal * rb.alpha,
-      );
-    }
+    canvas.restore();
   }
 
   @override
@@ -272,9 +254,5 @@ class _AuroraPainter extends CustomPainter {
       oldDelegate.reduceMotion != reduceMotion ||
       oldDelegate.lightMode != lightMode ||
       oldDelegate.opacity != opacity ||
-      oldDelegate.heightFraction != heightFraction ||
-      oldDelegate.amplitude != amplitude ||
-      oldDelegate.blend != blend ||
-      oldDelegate.glow != glow ||
-      oldDelegate.colorStops != colorStops;
+      oldDelegate.heightFraction != heightFraction;
 }

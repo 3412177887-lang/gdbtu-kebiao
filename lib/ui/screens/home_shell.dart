@@ -346,29 +346,30 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ],
               ),
-              body: AnimatedSwitcher(
-                duration: MediaQuery.of(context).disableAnimations
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: _tabIndex == 0
-                    ? TodayScreen(
-                        key: const ValueKey('tab_today'),
-                        data: data,
-                        config: config,
-                        onSyncTap: () => _openSyncWithOnboarding(),
-                        onAddManualTap: _openAddCourse,
-                        onCourseTap: _openCourseDetail,
-                      )
-                    : WeekScreen(
-                        key: _weekKey,
-                        data: data,
-                        config: config,
-                        onCourseTap: _openCourseDetail,
-                        onSyncTap: () => _openSyncWithOnboarding(),
-                        hiddenFlyingCourseId: _flyingCourseId,
-                      ),
+              body: IndexedStack(
+                index: _tabIndex,
+                children: [
+                  RepaintBoundary(
+                    child: TodayScreen(
+                      key: const ValueKey('tab_today'),
+                      data: data,
+                      config: config,
+                      onSyncTap: () => _openSyncWithOnboarding(),
+                      onAddManualTap: _openAddCourse,
+                      onCourseTap: _openCourseDetail,
+                    ),
+                  ),
+                  RepaintBoundary(
+                    child: WeekScreen(
+                      key: _weekKey,
+                      data: data,
+                      config: config,
+                      onCourseTap: _openCourseDetail,
+                      onSyncTap: () => _openSyncWithOnboarding(),
+                      hiddenFlyingCourseId: _flyingCourseId,
+                    ),
+                  ),
+                ],
               ),
               bottomNavigationBar: NavigationBar(
                 selectedIndex: _tabIndex,
