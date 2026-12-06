@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../widgets/aurora_background.dart';
 import '../widgets/frosted_stepper.dart';
 import '../widgets/rubber_segment.dart';
 
@@ -15,25 +14,59 @@ class OnboardingResult {
   });
 }
 
-/// First-launch welcome experience built around React Bits `<Stepper />`
-/// floating cleanly over `<Aurora />`.
-class OnboardingScreen extends StatefulWidget {
+/// Pops up the 3-step frosted `<Stepper />` setup right over the current screen
+/// (letting `<Aurora />` glow behind the frosted glass) when the user taps
+/// sync on the initial empty screen or replays onboarding from settings.
+Future<OnboardingResult?> showSyncOnboardingModal(
+  BuildContext context, {
+  bool initialReminderEnabled = true,
+  int initialReminderMinutes = 15,
+}) {
+  return showGeneralDialog<OnboardingResult>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: '关闭引导',
+    barrierColor: Colors.black.withValues(alpha: 0.52),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (ctx, _, __) {
+      return _SyncOnboardingDialog(
+        initialReminderEnabled: initialReminderEnabled,
+        initialReminderMinutes: initialReminderMinutes,
+      );
+    },
+    transitionBuilder: (ctx, animation, _, child) {
+      final reduceMotion = MediaQuery.of(ctx).disableAnimations;
+      if (reduceMotion) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _SyncOnboardingDialog extends StatefulWidget {
   final bool initialReminderEnabled;
   final int initialReminderMinutes;
-  final ValueChanged<OnboardingResult> onFinished;
 
-  const OnboardingScreen({
-    super.key,
-    this.initialReminderEnabled = true,
-    this.initialReminderMinutes = 15,
-    required this.onFinished,
+  const _SyncOnboardingDialog({
+    required this.initialReminderEnabled,
+    required this.initialReminderMinutes,
   });
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  State<_SyncOnboardingDialog> createState() => _SyncOnboardingDialogState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _SyncOnboardingDialogState extends State<_SyncOnboardingDialog> {
   late bool _reminderEnabled;
   late int _reminderMinutes;
 
@@ -44,8 +77,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _reminderMinutes = widget.initialReminderMinutes;
   }
 
-  void _complete({required bool syncNow}) {
-    widget.onFinished(
+  void _finish({required bool syncNow}) {
+    Navigator.of(context).pop(
       OnboardingResult(
         reminderEnabled: _reminderEnabled,
         reminderMinutesBefore: _reminderMinutes,
@@ -56,100 +89,102 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ColoredBox(
-            color: Theme.of(context).scaffoldBackgroundColor,
-          ),
-        ),
-        Positioned.fill(
-          child: AuroraBackground(
-            colorStops: const [
-              Color(0xFF10B981),
-              Color(0xFF3B82F6),
-              Color(0xFFFFFFFF),
-            ],
-            amplitude: 1.0,
-            blend: 0.5,
-            heightFraction: 0.5,
-            speed: 1.0,
-            glow: 0.65,
-            opacity: isDark ? 0.9 : 0.68,
-            lightMode: !isDark,
-          ),
-        ),
-        Scaffold(
-          backgroundColor: Colors.transparent,
-          body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 24,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '广工商课表',
-                      style:
-                          Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
+    return SafeArea(
+      child: Center(
+        child: Material(
+          type: MaterialType.transparency,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '同步前快速设置',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.2,
+                                ),
                               ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '首次设置只需 10 秒，之后离线秒开',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    FrostedStepper(
-                      accentColor: const Color(0xFF3B82F6),
-                      backButtonText: '上一步',
-                      nextButtonText: '继续',
-                      completeButtonText: '登录同步',
-                      onFinalStepCompleted: () => _complete(syncNow: true),
-                      steps: [
-                        StepperStepData(
-                          title: '欢迎',
-                          child: _stepWelcome(context),
+                              SizedBox(height: 2),
+                              Text(
+                                '3 步完成准备，之后离线秒开课表',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        StepperStepData(
-                          title: '提醒',
-                          child: _stepReminder(context),
-                        ),
-                        StepperStepData(
-                          title: '同步',
-                          child: _stepReady(context),
+                        IconButton(
+                          tooltip: '关闭',
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.14),
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.close_rounded, size: 19),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    TextButton(
-                      onPressed: () => _complete(syncNow: false),
-                      child: Text(
-                        '跳过引导，先直接进入首页',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                  ),
+                  const SizedBox(height: 14),
+                  FrostedStepper(
+                    accentColor: const Color(0xFF3B82F6),
+                    backButtonText: '上一步',
+                    nextButtonText: '继续',
+                    completeButtonText: '登录同步',
+                    onFinalStepCompleted: () => _finish(syncNow: true),
+                    steps: [
+                      StepperStepData(
+                        title: '欢迎',
+                        child: _stepWelcome(context),
+                      ),
+                      StepperStepData(
+                        title: '提醒',
+                        child: _stepReminder(context),
+                      ),
+                      StepperStepData(
+                        title: '同步',
+                        child: _stepReady(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () => _finish(syncNow: true),
+                    child: Text(
+                      '跳过设置，直接去登录同步',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark
+                            ? Colors.white70
+                            : scheme.surface.withValues(alpha: 0.9),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -160,7 +195,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         const Text(
           '一秒打开今日课程',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
@@ -201,7 +236,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         const Text(
           '设置课前本地提醒',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
         Text(
@@ -256,11 +291,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         const Text(
           '一切准备就绪',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
-          '点击右下角「登录同步」，登录一次学校统一身份认证即可自动导入你本学期的全部课程。',
+          '点击右下角「登录同步」，登录一次学校统一身份认证即可后台自动导入本学期全部课程。',
           style: TextStyle(
             fontSize: 13.5,
             height: 1.55,

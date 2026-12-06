@@ -24,18 +24,23 @@ class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0; // 0 = 今日 (Default Home), 1 = 周课表
   final GlobalKey<WeekScreenState> _weekKey = GlobalKey<WeekScreenState>();
   String? _flyingCourseId;
-  bool _replayingOnboarding = false;
 
-  Future<void> _handleOnboardingFinished(OnboardingResult result) async {
-    setState(() => _replayingOnboarding = false);
-    await widget.controller.completeOnboarding(
-      reminderEnabled: result.reminderEnabled,
-      reminderMinutesBefore: result.reminderMinutesBefore,
-    );
-    if (!mounted) return;
-    if (result.startSyncImmediately) {
-      await _openSync(isRefresh: widget.controller.data.hasAnyCourses);
+  Future<void> _openSyncWithOnboarding({bool forceModal = false}) async {
+    final data = widget.controller.data;
+    if (!data.hasAnyCourses || forceModal) {
+      final result = await showSyncOnboardingModal(
+        context,
+        initialReminderEnabled: data.reminderEnabled,
+        initialReminderMinutes: data.reminderMinutesBefore,
+      );
+      if (result == null || !mounted) return;
+      await widget.controller.completeOnboarding(
+        reminderEnabled: result.reminderEnabled,
+        reminderMinutesBefore: result.reminderMinutesBefore,
+      );
+      if (!mounted || !result.startSyncImmediately) return;
     }
+    await _openSync(isRefresh: widget.controller.data.hasAnyCourses);
   }
 
   Future<void> _openSync({required bool isRefresh}) async {
@@ -245,9 +250,7 @@ class _HomeShellState extends State<HomeShell> {
               }
             },
             onResync: () => _openSync(isRefresh: true),
-            onReplayOnboarding: () {
-              setState(() => _replayingOnboarding = true);
-            },
+            onReplayOnboarding: () => _openSyncWithOnboarding(forceModal: true),
             onClearData: () => widget.controller.clearAllData(),
           ),
         ),
@@ -269,15 +272,6 @@ class _HomeShellState extends State<HomeShell> {
         final data = widget.controller.data;
         final config = widget.controller.config;
         final isDark = Theme.of(context).brightness == Brightness.dark;
-
-        if ((!data.hasCompletedOnboarding && !data.hasAnyCourses) ||
-            _replayingOnboarding) {
-          return OnboardingScreen(
-            initialReminderEnabled: data.reminderEnabled,
-            initialReminderMinutes: data.reminderMinutesBefore,
-            onFinished: _handleOnboardingFinished,
-          );
-        }
 
         return Stack(
           children: [
@@ -316,7 +310,7 @@ class _HomeShellState extends State<HomeShell> {
                   IconButton(
                     tooltip: '刷新课表',
                     icon: const Icon(Icons.refresh_rounded),
-                    onPressed: () => _openSync(isRefresh: data.hasAnyCourses),
+                    onPressed: () => _openSyncWithOnboarding(),
                   ),
                   IconButton(
                     tooltip: '手动加课',
@@ -341,7 +335,7 @@ class _HomeShellState extends State<HomeShell> {
                         key: const ValueKey('tab_today'),
                         data: data,
                         config: config,
-                        onSyncTap: () => _openSync(isRefresh: false),
+                        onSyncTap: () => _openSyncWithOnboarding(),
                         onAddManualTap: _openAddCourse,
                         onCourseTap: _openCourseDetail,
                       )
@@ -350,7 +344,7 @@ class _HomeShellState extends State<HomeShell> {
                         data: data,
                         config: config,
                         onCourseTap: _openCourseDetail,
-                        onSyncTap: () => _openSync(isRefresh: false),
+                        onSyncTap: () => _openSyncWithOnboarding(),
                         hiddenFlyingCourseId: _flyingCourseId,
                       ),
               ),
