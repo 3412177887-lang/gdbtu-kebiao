@@ -167,6 +167,15 @@ function patchIosPlist() {
   console.log('Patched ios/Runner/Info.plist');
 }
 
+function removeDefaultWidgetTest() {
+  const widgetTest = path.join(rootDir, 'test/widget_test.dart');
+  if (fs.existsSync(widgetTest)) {
+    fs.unlinkSync(widgetTest);
+    console.log('Removed auto-generated test/widget_test.dart');
+  }
+}
+
+removeDefaultWidgetTest();
 copyAndroidWidgets();
 patchAndroidGradle();
 patchAndroidManifest();

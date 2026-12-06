@@ -41,11 +41,11 @@ AppRemoteConfig _sampleConfig() {
 void main() {
   group('TimetableData week & today/tomorrow logic', () {
     test('calculates teaching week accurately from startMonday', () {
-      final data = TimetableData(
+      const data = TimetableData(
         semesterName: '2026-2027学年第一学期',
         semesterStartMonday: '2026-08-31',
         totalWeeks: 20,
-        courses: const [],
+        courses: [],
       );
 
       expect(data.weekNumberForDate(DateTime(2026, 8, 31)), 1);
@@ -79,7 +79,7 @@ void main() {
         location: '致知楼205',
       );
 
-      final data = TimetableData(
+      const data = TimetableData(
         semesterName: '2026-2027学年第一学期',
         semesterStartMonday: '2026-08-31',
         totalWeeks: 20,
