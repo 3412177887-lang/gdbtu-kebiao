@@ -132,14 +132,14 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: const Color(0xFFF5F7FA),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFF5F7FA),
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardTheme(
         elevation: 0,
-        color: Colors.white,
+        color: Colors.white.withValues(alpha: 0.88),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: Colors.black.withValues(alpha: 0.05)),
@@ -172,17 +172,17 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: const Color(0xFF0E1117),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF0E1117),
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardTheme(
         elevation: 0,
-        color: const Color(0xFF171C26),
+        color: const Color(0xFF171C26).withValues(alpha: 0.86),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(

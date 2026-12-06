@@ -352,24 +352,43 @@ class _TodayScreenState extends State<TodayScreen> {
         ? ((nowMin - sMin) / (eMin - sMin)).clamp(0.0, 1.0)
         : null;
 
+    final palette = CoursePalette.of(c.colorIndex);
+    final hsl = HSLColor.fromColor(palette.accent);
+    final deepStart = hsl
+        .withLightness((hsl.lightness * 0.42).clamp(0.14, 0.28))
+        .withSaturation((hsl.saturation * 0.85).clamp(0.35, 0.85))
+        .toColor();
+    final midTone = hsl
+        .withLightness((hsl.lightness * 0.74).clamp(0.28, 0.46))
+        .toColor();
+    final brightEnd = hsl
+        .withHue((hsl.hue + 14) % 360)
+        .withLightness((hsl.lightness * 0.96).clamp(0.42, 0.56))
+        .toColor();
+
     return TactileTap(
       onTap: () => widget.onCourseTap(c),
       pressedScale: 0.982,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: isOngoing
-                ? [const Color(0xFF134E4A), const Color(0xFF0F766E)]
-                : [const Color(0xFF1A365D), const Color(0xFF2563EB)],
+            colors: [deepStart, midTone, brightEnd],
+            stops: const [0.0, 0.52, 1.0],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.14),
+            width: 1,
+          ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF1E40AF).withValues(alpha: 0.22),
-              blurRadius: 18,
+              color: palette.accent.withValues(alpha: 0.28),
+              blurRadius: 20,
               offset: const Offset(0, 8),
             ),
           ],

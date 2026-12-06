@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../models/course.dart';
+import '../widgets/aurora_background.dart';
 import '../widgets/course_detail_sheet.dart';
 import '../widgets/course_editor_sheet.dart';
 import '../widgets/course_fly_overlay.dart';
@@ -250,71 +251,101 @@ class _HomeShellState extends State<HomeShell> {
 
         final data = widget.controller.data;
         final config = widget.controller.config;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              config.shortName,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: Theme.of(context).scaffoldBackgroundColor,
+              ),
             ),
-            actions: [
-              IconButton(
-                tooltip: '刷新课表',
-                icon: const Icon(Icons.refresh_rounded),
-                onPressed: () => _openSync(isRefresh: data.hasAnyCourses),
+            Positioned.fill(
+              child: AuroraBackground(
+                colorStops: const [
+                  Color(0xFF10B981),
+                  Color(0xFF3B82F6),
+                  Color(0xFFFFFFFF),
+                ],
+                amplitude: 1.0,
+                blend: 0.5,
+                heightFraction: 0.45,
+                speed: 1.0,
+                glow: 0.6,
+                opacity: isDark ? 0.42 : 0.45,
+                lightMode: !isDark,
               ),
-              IconButton(
-                tooltip: '手动加课',
-                icon: const Icon(Icons.add_rounded),
-                onPressed: _openAddCourse,
-              ),
-              IconButton(
-                tooltip: '设置',
-                icon: const Icon(Icons.tune_rounded),
-                onPressed: _openSettings,
-              ),
-            ],
-          ),
-          body: AnimatedSwitcher(
-            duration: MediaQuery.of(context).disableAnimations
-                ? Duration.zero
-                : const Duration(milliseconds: 180),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            child: _tabIndex == 0
-                ? TodayScreen(
-                    key: const ValueKey('tab_today'),
-                    data: data,
-                    config: config,
-                    onSyncTap: () => _openSync(isRefresh: false),
-                    onAddManualTap: _openAddCourse,
-                    onCourseTap: _openCourseDetail,
-                  )
-                : WeekScreen(
-                    key: _weekKey,
-                    data: data,
-                    config: config,
-                    onCourseTap: _openCourseDetail,
-                    onSyncTap: () => _openSync(isRefresh: false),
-                    hiddenFlyingCourseId: _flyingCourseId,
+            ),
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(
+                title: Text(
+                  config.shortName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
                   ),
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tabIndex,
-            onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.today_outlined),
-                selectedIcon: Icon(Icons.today_rounded),
-                label: '今日',
+                ),
+                actions: [
+                  IconButton(
+                    tooltip: '刷新课表',
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: () => _openSync(isRefresh: data.hasAnyCourses),
+                  ),
+                  IconButton(
+                    tooltip: '手动加课',
+                    icon: const Icon(Icons.add_rounded),
+                    onPressed: _openAddCourse,
+                  ),
+                  IconButton(
+                    tooltip: '设置',
+                    icon: const Icon(Icons.tune_rounded),
+                    onPressed: _openSettings,
+                  ),
+                ],
               ),
-              NavigationDestination(
-                icon: Icon(Icons.calendar_view_week_outlined),
-                selectedIcon: Icon(Icons.calendar_view_week_rounded),
-                label: '周课表',
+              body: AnimatedSwitcher(
+                duration: MediaQuery.of(context).disableAnimations
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: _tabIndex == 0
+                    ? TodayScreen(
+                        key: const ValueKey('tab_today'),
+                        data: data,
+                        config: config,
+                        onSyncTap: () => _openSync(isRefresh: false),
+                        onAddManualTap: _openAddCourse,
+                        onCourseTap: _openCourseDetail,
+                      )
+                    : WeekScreen(
+                        key: _weekKey,
+                        data: data,
+                        config: config,
+                        onCourseTap: _openCourseDetail,
+                        onSyncTap: () => _openSync(isRefresh: false),
+                        hiddenFlyingCourseId: _flyingCourseId,
+                      ),
               ),
-            ],
-          ),
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: _tabIndex,
+                onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.today_outlined),
+                    selectedIcon: Icon(Icons.today_rounded),
+                    label: '今日',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.calendar_view_week_outlined),
+                    selectedIcon: Icon(Icons.calendar_view_week_rounded),
+                    label: '周课表',
+                  ),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );
