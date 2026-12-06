@@ -1,0 +1,15 @@
+{
+  "appName": "广工商课表",
+  "version": "1.0.0",
+  "buildDate": "2026-12-06",
+  "minAndroid": "Android 7.0+",
+  "apkUrl": "./gdbtu-kebiao.apk",
+  "downloadFilename": "广工商课表-v1.0.0.apk",
+  "fallbackSizeText": "Android 通用版",
+  "notes": [
+    "今日优先主页 + 动态课程渐变 Hero 卡片与上课倒计时",
+    "气泡周课表（同课名全周同色）+ 重修撞课一键整门免听",
+    "内置 2×2 / 4×2 桌面小组件与离线课前本地提醒",
+    "支持远程热更新教务解析规则，换学期免重装"
+  ]
+}
