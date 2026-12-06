@@ -145,7 +145,7 @@ function patchAndroidManifest() {
 function copyAndroidWidgets() {
   const ktDst = path.join(
     rootDir,
-    'android/app/src/main/kotlin/fun/arousx/gdbtu_kebiao'
+    'android/app/src/main/kotlin/com/arousx/gdbtu_kebiao'
   );
   copyDirRecursive(path.join(rootDir, 'native/android/kotlin'), ktDst);
   copyDirRecursive(

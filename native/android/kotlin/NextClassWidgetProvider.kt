@@ -1,4 +1,4 @@
-package fun.arousx.gdbtu_kebiao
+package com.arousx.gdbtu_kebiao
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager

@@ -37,7 +37,7 @@ jobs:
           cache: true
 
       - name: Bootstrap Android & iOS platform shells
-        run: flutter create --org fun.arousx --project-name gdbtu_kebiao --platforms android,ios .
+        run: flutter create --org com.arousx --project-name gdbtu_kebiao --platforms android,ios .
 
       - name: Apply Android Widgets, desugaring & manifest patches
         run: node scripts/prepare_native.mjs
@@ -82,7 +82,7 @@ jobs:
           cache: true
 
       - name: Bootstrap iOS platform shell
-        run: flutter create --org fun.arousx --project-name gdbtu_kebiao --platforms android,ios .
+        run: flutter create --org com.arousx --project-name gdbtu_kebiao --platforms android,ios .
 
       - name: Apply native patches
         run: node scripts/prepare_native.mjs
