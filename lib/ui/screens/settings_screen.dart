@@ -137,6 +137,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                Text(
+                  '提示：小米/红米/OPPO/vivo/华为等国产桌面可能默认拦截一键添加；如点击后未弹窗，点下方打开权限开启「桌面快捷方式」，或回到桌面双指捏合 → 添加小组件 → 搜索「GClass 课刻」手动拖放。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      NativeBridge.openAppSettings();
+                    },
+                    icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+                    label: const Text('打开应用权限设置（开启桌面快捷方式）'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -154,12 +175,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
     if (!mounted) return;
     final msg = switch (status) {
-      PinWidgetStatus.requested => '已向系统桌面发起添加「$label」小组件，请在弹窗中确认',
+      PinWidgetStatus.requested =>
+        '已发起添加「$label」：若未弹出确认窗或桌面没出现，请开启「桌面快捷方式」权限或回桌面双指捏合手动添加',
       PinWidgetStatus.unsupported =>
         '当前桌面不支持一键唤起，请回到桌面双指捏合 → 小组件 → 找到「GClass 课刻」手动拖放',
       PinWidgetStatus.failed => '唤起失败，请回到桌面手动添加「GClass 课刻」小组件',
     };
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: '去开权限',
+          onPressed: () => NativeBridge.openAppSettings(),
+        ),
+      ),
+    );
   }
 
   void _showReminderKeepAliveSheet(BuildContext context) {

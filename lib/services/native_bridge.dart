@@ -110,6 +110,15 @@ class NativeBridge {
     }
   }
 
+  static Future<bool> openAppSettings() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('openAppSettings') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Requests Android launcher to pin a desktop widget directly ('next' or 'today').
   static Future<PinWidgetStatus> pinWidget(String kind) async {
     if (kIsWeb) return PinWidgetStatus.unsupported;

@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.RemoteViews
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -187,6 +188,19 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    "openAppSettings" -> {
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("APP_SETTINGS_ERROR", e.message, null)
+                        }
+                    }
+
                     "pinWidget" -> {
                         val kind = call.argument<String>("kind") ?: "today"
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
@@ -199,13 +213,25 @@ class MainActivity : FlutterActivity() {
                                 result.success("UNSUPPORTED")
                                 return@setMethodCallHandler
                             }
-                            val providerClass = if (kind == "next") {
+                            val isNext = kind == "next"
+                            val providerClass = if (isNext) {
                                 NextClassWidgetProvider::class.java
                             } else {
                                 TodayListWidgetProvider::class.java
                             }
                             val provider = ComponentName(this, providerClass)
-                            val ok = mgr.requestPinAppWidget(provider, null, null)
+                            val previewLayoutId = if (isNext) {
+                                R.layout.widget_preview_next_class
+                            } else {
+                                R.layout.widget_preview_today_list
+                            }
+                            val extras = Bundle().apply {
+                                putParcelable(
+                                    AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+                                    RemoteViews(packageName, previewLayoutId)
+                                )
+                            }
+                            val ok = mgr.requestPinAppWidget(provider, extras, null)
                             result.success(if (ok) "REQUESTED" else "UNSUPPORTED")
                         } catch (_: Exception) {
                             result.success("FAILED")
