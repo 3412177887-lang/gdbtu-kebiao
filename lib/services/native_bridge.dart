@@ -110,6 +110,19 @@ class NativeBridge {
     }
   }
 
+  static Future<bool> openNotificationChannelSettings(String channelId) async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'openNotificationChannelSettings',
+            {'channelId': channelId},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> openAppSettings() async {
     if (kIsWeb) return false;
     try {

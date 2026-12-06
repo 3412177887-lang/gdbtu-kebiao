@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/app_config.dart';
 import '../../models/timetable_state.dart';
 import '../../services/native_bridge.dart';
+import '../../services/notification_service.dart';
 import '../../services/update_service.dart';
 import '../widgets/feedback_sheet.dart';
 import '../widgets/rubber_segment.dart';
@@ -223,6 +224,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Card(
                   child: Column(
                     children: [
+                      ListTile(
+                        leading: const Icon(Icons.notifications_active_rounded),
+                        title: const Text('开启顶部横幅弹窗与震动'),
+                        subtitle: const Text('直达提醒渠道设置，勾选「横幅/悬浮通知」与「震动」'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => NativeBridge.openNotificationChannelSettings(
+                          NotificationService.channelId,
+                        ),
+                      ),
+                      const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.battery_saver_rounded),
                         title: const Text('允许后台无限制运行'),

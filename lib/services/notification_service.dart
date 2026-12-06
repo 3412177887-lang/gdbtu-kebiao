@@ -6,14 +6,42 @@ import '../models/app_config.dart';
 import '../models/timetable_state.dart';
 
 class NotificationService {
-  static const String _channelId = 'gdbtu_class_reminder';
+  /// Fresh channel ID (v2) with Importance.max + vibration + sound so Android
+  /// treats class reminders as heads-up banners instead of silent shade items.
+  static const String channelId = 'gclass_class_reminder_v2';
   static const String _channelName = '课前上课提醒';
-  static const String _channelDesc = '开课前自动提醒课程名称、节次与教室';
+  static const String _channelDesc = '开课前自动横幅弹窗并震动提醒教室与节次';
   static const int _maxPendingNotifications = 56; // Safely below iOS 64 limit
+
+  static final Int64List _vibrationPattern =
+      Int64List.fromList([0, 220, 120, 220]);
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+
+  NotificationDetails _buildDetails() {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        _channelName,
+        channelDescription: _channelDesc,
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: true,
+        enableVibration: true,
+        vibrationPattern: _vibrationPattern,
+        visibility: NotificationVisibility.public,
+        category: AndroidNotificationCategory.alarm,
+        ticker: 'GClass 课刻提醒',
+      ),
+      iOS: const DarwinNotificationDetails(
+        presentAlert: true,
+        presentBanner: true,
+        presentSound: true,
+      ),
+    );
+  }
 
   Future<void> init() async {
     if (kIsWeb || _initialized) return;
@@ -33,6 +61,24 @@ class NotificationService {
         iOS: darwinInit,
       );
       await _plugin.initialize(settings);
+
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) {
+        await android.createNotificationChannel(
+          AndroidNotificationChannel(
+            channelId,
+            _channelName,
+            description: _channelDesc,
+            importance: Importance.max,
+            playSound: true,
+            enableVibration: true,
+            vibrationPattern: _vibrationPattern,
+            showBadge: true,
+          ),
+        );
+      }
+
       _initialized = true;
     } catch (_) {
       // Safe fallback in test environments
@@ -50,7 +96,7 @@ class NotificationService {
         try {
           await android.requestExactAlarmsPermission();
         } catch (_) {
-          // Older Android or restricted ROM; fallback to inexact safely
+          // Older Android or restricted ROM; fallback safely
         }
         return granted ?? true;
       }
@@ -83,8 +129,50 @@ class NotificationService {
     }
   }
 
-  /// Schedules a one-off test notification 5 seconds from now so the user can
-  /// verify lock-screen / killed-app notification delivery on their phone.
+  /// Schedules a single alarm with the strongest wake-up mode permitted:
+  /// `alarmClock` (pierces ColorOS/OriginOS/HyperOS background freeze) ->
+  /// `exactAllowWhileIdle` -> `inexactAllowWhileIdle`.
+  Future<bool> _scheduleWithBestMode({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime fireAt,
+    required NotificationDetails details,
+    required bool preferAlarmClock,
+  }) async {
+    final modes = preferAlarmClock
+        ? const [
+            AndroidScheduleMode.alarmClock,
+            AndroidScheduleMode.exactAllowWhileIdle,
+            AndroidScheduleMode.inexactAllowWhileIdle,
+          ]
+        : const [
+            AndroidScheduleMode.inexactAllowWhileIdle,
+          ];
+
+    for (final mode in modes) {
+      try {
+        await _plugin.zonedSchedule(
+          id,
+          title,
+          body,
+          fireAt,
+          details,
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        return true;
+      } catch (_) {
+        // Try next fallback mode
+      }
+    }
+    return false;
+  }
+
+  /// Schedules a one-off test notification 5 seconds from now using system
+  /// AlarmClock priority so the user can switch to background or lock screen
+  /// and verify heads-up banner + vibration delivery.
   Future<bool> scheduleTestNotification() async {
     if (kIsWeb) return false;
     await init();
@@ -92,51 +180,31 @@ class NotificationService {
     await requestPermission();
 
     final useExact = await canScheduleExactAlarms();
-    final mode = useExact
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
     final fireAt = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
+    final details = _buildDetails();
 
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDesc,
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
-      iOS: DarwinNotificationDetails(
-        presentAlert: true,
-        presentSound: true,
-      ),
+    final scheduled = await _scheduleWithBestMode(
+      id: 9999,
+      title: 'GClass 课刻 · 提醒测试成功',
+      body: useExact
+          ? '系统闹钟级强唤醒已生效，切后台也能准点震动弹窗'
+          : '提醒已生效（建议开启精准闹钟与横幅权限）',
+      fireAt: fireAt,
+      details: details,
+      preferAlarmClock: useExact,
     );
+    if (scheduled) return true;
 
     try {
-      await _plugin.zonedSchedule(
+      await _plugin.show(
         9999,
         'GClass 课刻 · 提醒测试成功',
-        useExact
-            ? '精准定时提醒已生效，杀后台也会准点弹出'
-            : '提醒已生效（建议开启精准闹钟以防延迟）',
-        fireAt,
+        '通知通道正常，建议同时开启横幅与电池白名单',
         details,
-        androidScheduleMode: mode,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
       );
       return true;
     } catch (_) {
-      try {
-        await _plugin.show(
-          9999,
-          'GClass 课刻 · 提醒测试成功',
-          '通知通道正常，建议同时在设置里开启后台防拦截',
-          details,
-        );
-        return true;
-      } catch (_) {
-        return false;
-      }
+      return false;
     }
   }
 
@@ -160,28 +228,11 @@ class NotificationService {
     }
 
     final useExact = await canScheduleExactAlarms();
-    final scheduleMode = useExact
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
-
     final leadMinutes = data.reminderMinutesBefore.clamp(5, 60);
     final now = tz.TZDateTime.now(tz.local);
     final today = DateTime(now.year, now.month, now.day);
+    final details = _buildDetails();
     var scheduledCount = 0;
-
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDesc,
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
-      iOS: DarwinNotificationDetails(
-        presentAlert: true,
-        presentSound: true,
-      ),
-    );
 
     for (var dayOffset = 0; dayOffset < 10; dayOffset++) {
       if (scheduledCount >= _maxPendingNotifications) break;
@@ -213,37 +264,15 @@ class NotificationService {
             ? '第${course.startPeriod}节'
             : '${course.startPeriod}-${course.endPeriod}节';
 
-        final id = 1000 + scheduledCount;
-        try {
-          await _plugin.zonedSchedule(
-            id,
-            '$leadMinutes分钟后上课：${course.name}',
-            '${bell.start} · $periodLabel · $room',
-            notifyAt,
-            details,
-            androidScheduleMode: scheduleMode,
-            uiLocalNotificationDateInterpretation:
-                UILocalNotificationDateInterpretation.absoluteTime,
-          );
-          scheduledCount++;
-        } catch (_) {
-          // Fallback to inexact if exact was revoked mid-loop
-          try {
-            await _plugin.zonedSchedule(
-              id,
-              '$leadMinutes分钟后上课：${course.name}',
-              '${bell.start} · $periodLabel · $room',
-              notifyAt,
-              details,
-              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-              uiLocalNotificationDateInterpretation:
-                  UILocalNotificationDateInterpretation.absoluteTime,
-            );
-            scheduledCount++;
-          } catch (_) {
-            // Ignore individual scheduling errors on restricted devices
-          }
-        }
+        final ok = await _scheduleWithBestMode(
+          id: 1000 + scheduledCount,
+          title: '$leadMinutes分钟后上课：${course.name}',
+          body: '${bell.start} · $periodLabel · $room',
+          fireAt: notifyAt,
+          details: details,
+          preferAlarmClock: useExact,
+        );
+        if (ok) scheduledCount++;
       }
     }
 

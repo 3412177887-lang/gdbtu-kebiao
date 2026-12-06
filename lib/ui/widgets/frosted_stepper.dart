@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -82,11 +81,11 @@ class _FrostedStepperState extends State<FrostedStepper> {
     final isLast = _currentStep == total;
 
     final frameColor = isDark
-        ? const Color(0xFF1F2430).withValues(alpha: 0.74)
-        : const Color(0xFFF3F4F8).withValues(alpha: 0.84);
+        ? const Color(0xF5161B26)
+        : const Color(0xFAF7F8FC);
     final frameBorder = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : const Color(0xFF18181B).withValues(alpha: 0.08);
+        ? Colors.white.withValues(alpha: 0.14)
+        : const Color(0xFF18181B).withValues(alpha: 0.10);
     final wellColor = isDark
         ? Colors.white.withValues(alpha: 0.07)
         : const Color(0xFF18181B).withValues(alpha: 0.05);
@@ -109,26 +108,22 @@ class _FrostedStepperState extends State<FrostedStepper> {
     final wellRadius = (widget.radius - 8).clamp(6.0, 20.0);
     final tileRadius = (wellRadius - 4).clamp(4.0, 16.0);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.radius),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 420),
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: frameColor,
-            borderRadius: BorderRadius.circular(widget.radius),
-            border: Border.all(color: frameBorder, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.16),
-                blurRadius: 36,
-                offset: const Offset(0, 18),
-              ),
-            ],
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: frameColor,
+        borderRadius: BorderRadius.circular(widget.radius),
+        border: Border.all(color: frameBorder, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.18),
+            blurRadius: 32,
+            offset: const Offset(0, 16),
           ),
-          child: Column(
+        ],
+      ),
+      child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -437,8 +432,6 @@ class _FrostedStepperState extends State<FrostedStepper> {
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 }
