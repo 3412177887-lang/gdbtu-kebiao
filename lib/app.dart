@@ -1,0 +1,203 @@
+import 'package:flutter/material.dart';
+import 'models/app_config.dart';
+import 'models/course.dart';
+import 'models/timetable_state.dart';
+import 'services/config_service.dart';
+import 'services/merge_service.dart';
+import 'services/notification_service.dart';
+import 'services/storage_service.dart';
+import 'services/widget_service.dart';
+import 'ui/screens/home_shell.dart';
+import 'ui/screens/webview_sync_screen.dart';
+import 'ui/theme/app_theme.dart';
+
+class AppController extends ChangeNotifier {
+  final ConfigService _configService = ConfigService();
+  final StorageService _storageService = StorageService();
+  final WidgetService _widgetService = WidgetService();
+  final NotificationService _notificationService = NotificationService();
+
+  bool _isReady = false;
+  late AppRemoteConfig _config;
+  late TimetableData _data;
+
+  bool get isReady => _isReady;
+  AppRemoteConfig get config => _config;
+  TimetableData get data => _data;
+
+  Future<void> initialize() async {
+    _config = await _configService.loadInitialConfig();
+    _data = await _storageService.loadTimetable(_config);
+    _isReady = true;
+    notifyListeners();
+
+    // Non-blocking startup tasks: init widgets/notifications + silent remote config check
+    await _widgetService.init();
+    await _notificationService.init();
+    await _widgetService.syncWidgets(_data, _config);
+    if (_data.hasAnyCourses && _data.reminderEnabled) {
+      await _notificationService.rescheduleAll(_data, _config);
+    }
+
+    // Refresh remote config in background (never blocks cold start)
+    final updatedConfig = await _configService.refreshRemoteConfig();
+    if (updatedConfig != null) {
+      _config = updatedConfig;
+      notifyListeners();
+      await _widgetService.syncWidgets(_data, _config);
+    }
+  }
+
+  Future<String> getParserScript() => _configService.loadParserScript();
+
+  Future<bool> refreshRemoteConfig() async {
+    final updated = await _configService.refreshRemoteConfig();
+    if (updated == null) return false;
+    _config = updated;
+    notifyListeners();
+    await _syncSideEffects();
+    return true;
+  }
+
+  Future<SmartMergeResult> applySyncPayload(SyncPayload payload) async {
+    final mergeResult = MergeService.smartMerge(
+      existing: _data.courses,
+      incomingSynced: payload.courses,
+    );
+
+    _data = _data.copyWith(
+      semesterName: payload.semesterName ?? _data.semesterName,
+      semesterStartMonday:
+          payload.semesterStartMonday ?? _data.semesterStartMonday,
+      totalWeeks: payload.totalWeeks ?? _data.totalWeeks,
+      lastSyncedAt: DateTime.now(),
+      courses: mergeResult.mergedCourses,
+      unslottedCourses: payload.unslottedCourses,
+    );
+
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+
+    if (_data.reminderEnabled) {
+      await _notificationService.requestPermission();
+    }
+    await _syncSideEffects();
+    return mergeResult;
+  }
+
+  Future<void> upsertCourse(CourseItem course) async {
+    final list = [..._data.courses];
+    final idx = list.indexWhere((c) => c.id == course.id);
+    if (idx >= 0) {
+      list[idx] = course;
+    } else {
+      list.add(course);
+    }
+    _data = _data.copyWith(courses: list);
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> hideOrDeleteCourse(CourseItem course) async {
+    final list = [..._data.courses];
+    if (course.source == CourseSource.manual) {
+      list.removeWhere((c) => c.id == course.id);
+    } else {
+      final idx = list.indexWhere((c) => c.id == course.id);
+      if (idx >= 0) {
+        list[idx] = list[idx].copyWith(isHidden: true);
+      }
+    }
+    _data = _data.copyWith(courses: list);
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> restoreHiddenCourses() async {
+    final list = _data.courses
+        .map((c) => c.isHidden ? c.copyWith(isHidden: false) : c)
+        .toList();
+    _data = _data.copyWith(courses: list);
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> updateReminderSettings({
+    bool? enabled,
+    int? minutesBefore,
+  }) async {
+    if (enabled == true) {
+      await _notificationService.requestPermission();
+    }
+    _data = _data.copyWith(
+      reminderEnabled: enabled ?? _data.reminderEnabled,
+      reminderMinutesBefore: minutesBefore ?? _data.reminderMinutesBefore,
+    );
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _notificationService.rescheduleAll(_data, _config);
+  }
+
+  Future<void> setShowNonCurrentWeek(bool value) async {
+    _data = _data.copyWith(showNonCurrentWeekInGrid: value);
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+  }
+
+  Future<void> setSemesterStartMonday(String startMonday) async {
+    _data = _data.copyWith(semesterStartMonday: startMonday);
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> clearAllData() async {
+    await _storageService.clearTimetable();
+    _data = TimetableData.empty(_config);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> _syncSideEffects() async {
+    await _widgetService.syncWidgets(_data, _config);
+    await _notificationService.rescheduleAll(_data, _config);
+  }
+}
+
+class GdbtuKebiaoApp extends StatefulWidget {
+  const GdbtuKebiaoApp({super.key});
+
+  @override
+  State<GdbtuKebiaoApp> createState() => _GdbtuKebiaoAppState();
+}
+
+class _GdbtuKebiaoAppState extends State<GdbtuKebiaoApp> {
+  final AppController _controller = AppController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.initialize();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: '广工商课表',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
+      home: HomeShell(controller: _controller),
+    );
+  }
+}

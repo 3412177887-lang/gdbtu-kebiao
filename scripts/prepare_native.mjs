@@ -1,0 +1,174 @@
+/**
+ * Idempotent native patcher for Android & iOS after `flutter create`.
+ * Configures:
+ *  - Android minSdk=21, multiDex, coreLibraryDesugaring (for flutter_local_notifications)
+ *  - Android 2x2 NextClassWidgetProvider & 4x2 TodayListWidgetProvider + XML layouts
+ *  - AndroidManifest permissions, app label ("广工商课表"), widget & boot receivers
+ *  - iOS display name
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const rootDir = path.resolve(import.meta.dirname, '..');
+
+function copyDirRecursive(src, dst) {
+  if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name);
+    const d = path.join(dst, entry.name);
+    if (entry.isDirectory()) {
+      copyDirRecursive(s, d);
+    } else {
+      fs.copyFileSync(s, d);
+    }
+  }
+}
+
+function patchAndroidGradle() {
+  const groovyPath = path.join(rootDir, 'android/app/build.gradle');
+  const ktsPath = path.join(rootDir, 'android/app/build.gradle.kts');
+  const isKts = fs.existsSync(ktsPath);
+  const gradlePath = isKts ? ktsPath : groovyPath;
+
+  if (!fs.existsSync(gradlePath)) {
+    throw new Error(`Android build.gradle not found at ${gradlePath}`);
+  }
+
+  let content = fs.readFileSync(gradlePath, 'utf8');
+
+  // 1. Ensure minSdk >= 21 (required by flutter_inappwebview)
+  content = content
+    .replace(/minSdk\s*=\s*flutter\.minSdkVersion/g, 'minSdk = 21')
+    .replace(/minSdkVersion\s+flutter\.minSdkVersion/g, 'minSdkVersion 21');
+
+  // 2. Enable coreLibraryDesugaring inside compileOptions
+  if (!content.includes('coreLibraryDesugaringEnabled') && !content.includes('isCoreLibraryDesugaringEnabled')) {
+    const flag = isKts
+      ? '        isCoreLibraryDesugaringEnabled = true\n'
+      : '        coreLibraryDesugaringEnabled true\n';
+    content = content.replace(/compileOptions\s*\{/, `compileOptions {\n${flag}`);
+  }
+
+  // 3. Enable multiDexEnabled inside defaultConfig
+  if (!content.includes('multiDexEnabled')) {
+    const flag = isKts
+      ? '        multiDexEnabled = true\n'
+      : '        multiDexEnabled true\n';
+    content = content.replace(/defaultConfig\s*\{/, `defaultConfig {\n${flag}`);
+  }
+
+  // 4. Add desugar_jdk_libs dependency
+  if (!content.includes('desugar_jdk_libs')) {
+    const depLine = isKts
+      ? '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+      : "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n";
+    content += depLine;
+  }
+
+  fs.writeFileSync(gradlePath, content, 'utf8');
+  console.log(`Patched ${path.relative(rootDir, gradlePath)}`);
+}
+
+function patchAndroidManifest() {
+  const manifestPath = path.join(rootDir, 'android/app/src/main/AndroidManifest.xml');
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`AndroidManifest.xml not found at ${manifestPath}`);
+  }
+
+  let xml = fs.readFileSync(manifestPath, 'utf8');
+
+  // App display name
+  xml = xml.replace(/android:label="[^"]*"/, 'android:label="广工商课表"');
+
+  // Permissions before <application
+  const perms = [
+    'android.permission.INTERNET',
+    'android.permission.POST_NOTIFICATIONS',
+    'android.permission.RECEIVE_BOOT_COMPLETED',
+    'android.permission.VIBRATE',
+  ];
+  const permBlock = perms
+    .filter((p) => !xml.includes(p))
+    .map((p) => `    <uses-permission android:name="${p}" />`)
+    .join('\n');
+  if (permBlock) {
+    xml = xml.replace('<application', `${permBlock}\n    <application`);
+  }
+
+  // Widget & notification boot receivers before </application>
+  if (!xml.includes('NextClassWidgetProvider')) {
+    const receivers = `
+        <receiver
+            android:name=".NextClassWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_next_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_class_info" />
+        </receiver>
+
+        <receiver
+            android:name=".TodayListWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_list_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_list_info" />
+        </receiver>
+
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+`;
+    xml = xml.replace('</application>', `${receivers}    </application>`);
+  }
+
+  fs.writeFileSync(manifestPath, xml, 'utf8');
+  console.log('Patched android/app/src/main/AndroidManifest.xml');
+}
+
+function copyAndroidWidgets() {
+  const ktDst = path.join(
+    rootDir,
+    'android/app/src/main/kotlin/fun/arousx/gdbtu_kebiao'
+  );
+  copyDirRecursive(path.join(rootDir, 'native/android/kotlin'), ktDst);
+  copyDirRecursive(
+    path.join(rootDir, 'native/android/res'),
+    path.join(rootDir, 'android/app/src/main/res')
+  );
+  console.log('Copied Android Kotlin widget providers & XML resources');
+}
+
+function patchIosPlist() {
+  const plistPath = path.join(rootDir, 'ios/Runner/Info.plist');
+  if (!fs.existsSync(plistPath)) return;
+  let plist = fs.readFileSync(plistPath, 'utf8');
+  plist = plist.replace(
+    /<key>CFBundleDisplayName<\/key>\s*<string>[^<]*<\/string>/,
+    '<key>CFBundleDisplayName</key>\n\t<string>广工商课表</string>'
+  );
+  fs.writeFileSync(plistPath, plist, 'utf8');
+  console.log('Patched ios/Runner/Info.plist');
+}
+
+copyAndroidWidgets();
+patchAndroidGradle();
+patchAndroidManifest();
+patchIosPlist();
+console.log('Native preparation complete!');
