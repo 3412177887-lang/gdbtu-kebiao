@@ -87,6 +87,7 @@ class AppController extends ChangeNotifier {
       courses: mergeResult.mergedCourses,
       unslottedCourses: payload.unslottedCourses,
       exemptCourseNames: nextExempt.toList()..sort(),
+      hasCompletedOnboarding: true,
     );
 
     await _storageService.saveTimetable(_data);
@@ -168,6 +169,25 @@ class AppController extends ChangeNotifier {
     await _storageService.saveTimetable(_data);
     notifyListeners();
     await _syncSideEffects();
+  }
+
+  Future<void> completeOnboarding({
+    required bool reminderEnabled,
+    required int reminderMinutesBefore,
+  }) async {
+    if (reminderEnabled) {
+      await _notificationService.requestPermission();
+    }
+    _data = _data.copyWith(
+      hasCompletedOnboarding: true,
+      reminderEnabled: reminderEnabled,
+      reminderMinutesBefore: reminderMinutesBefore,
+    );
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    if (_data.hasAnyCourses) {
+      await _notificationService.rescheduleAll(_data, _config);
+    }
   }
 
   Future<void> updateReminderSettings({

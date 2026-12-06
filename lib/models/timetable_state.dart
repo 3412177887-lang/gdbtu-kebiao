@@ -31,6 +31,7 @@ class TimetableData {
   final bool reminderEnabled;
   final int reminderMinutesBefore;
   final bool showNonCurrentWeekInGrid;
+  final bool hasCompletedOnboarding;
 
   const TimetableData({
     required this.semesterName,
@@ -43,6 +44,7 @@ class TimetableData {
     this.reminderEnabled = true,
     this.reminderMinutesBefore = 15,
     this.showNonCurrentWeekInGrid = false,
+    this.hasCompletedOnboarding = false,
   });
 
   bool get hasAnyCourses => courses.isNotEmpty || unslottedCourses.isNotEmpty;
@@ -155,6 +157,7 @@ class TimetableData {
     bool? reminderEnabled,
     int? reminderMinutesBefore,
     bool? showNonCurrentWeekInGrid,
+    bool? hasCompletedOnboarding,
   }) {
     return TimetableData(
       semesterName: semesterName ?? this.semesterName,
@@ -169,6 +172,8 @@ class TimetableData {
           reminderMinutesBefore ?? this.reminderMinutesBefore,
       showNonCurrentWeekInGrid:
           showNonCurrentWeekInGrid ?? this.showNonCurrentWeekInGrid,
+      hasCompletedOnboarding:
+          hasCompletedOnboarding ?? this.hasCompletedOnboarding,
     );
   }
 
@@ -187,6 +192,13 @@ class TimetableData {
     Map<String, dynamic> json,
     AppRemoteConfig fallbackConfig,
   ) {
+    final parsedCourses = ((json['courses'] as List<dynamic>?) ?? const [])
+        .map((e) => CourseItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final parsedUnslotted =
+        ((json['unslottedCourses'] as List<dynamic>?) ?? const [])
+            .map((e) => UnslottedCourse.fromJson(e as Map<String, dynamic>))
+            .toList();
     return TimetableData(
       semesterName: json['semesterName'] as String? ??
           fallbackConfig.semesterFallback.name,
@@ -197,12 +209,8 @@ class TimetableData {
       lastSyncedAt: json['lastSyncedAt'] != null
           ? DateTime.tryParse(json['lastSyncedAt'] as String)
           : null,
-      courses: ((json['courses'] as List<dynamic>?) ?? const [])
-          .map((e) => CourseItem.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      unslottedCourses: ((json['unslottedCourses'] as List<dynamic>?) ?? const [])
-          .map((e) => UnslottedCourse.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      courses: parsedCourses,
+      unslottedCourses: parsedUnslotted,
       exemptCourseNames: ((json['exemptCourseNames'] as List<dynamic>?) ?? const [])
           .map((e) => e.toString())
           .toList(),
@@ -211,6 +219,8 @@ class TimetableData {
           (json['reminderMinutesBefore'] as num?)?.toInt() ?? 15,
       showNonCurrentWeekInGrid:
           json['showNonCurrentWeekInGrid'] as bool? ?? false,
+      hasCompletedOnboarding: json['hasCompletedOnboarding'] as bool? ??
+          (parsedCourses.isNotEmpty || parsedUnslotted.isNotEmpty),
     );
   }
 
@@ -225,5 +235,6 @@ class TimetableData {
         'reminderEnabled': reminderEnabled,
         'reminderMinutesBefore': reminderMinutesBefore,
         'showNonCurrentWeekInGrid': showNonCurrentWeekInGrid,
+        'hasCompletedOnboarding': hasCompletedOnboarding,
       };
 }

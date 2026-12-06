@@ -5,6 +5,7 @@ import '../widgets/aurora_background.dart';
 import '../widgets/course_detail_sheet.dart';
 import '../widgets/course_editor_sheet.dart';
 import '../widgets/course_fly_overlay.dart';
+import 'onboarding_screen.dart';
 import 'settings_screen.dart';
 import 'today_screen.dart';
 import 'week_screen.dart';
@@ -23,6 +24,19 @@ class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0; // 0 = 今日 (Default Home), 1 = 周课表
   final GlobalKey<WeekScreenState> _weekKey = GlobalKey<WeekScreenState>();
   String? _flyingCourseId;
+  bool _replayingOnboarding = false;
+
+  Future<void> _handleOnboardingFinished(OnboardingResult result) async {
+    setState(() => _replayingOnboarding = false);
+    await widget.controller.completeOnboarding(
+      reminderEnabled: result.reminderEnabled,
+      reminderMinutesBefore: result.reminderMinutesBefore,
+    );
+    if (!mounted) return;
+    if (result.startSyncImmediately) {
+      await _openSync(isRefresh: widget.controller.data.hasAnyCourses);
+    }
+  }
 
   Future<void> _openSync({required bool isRefresh}) async {
     final parserScript = await widget.controller.getParserScript();
@@ -231,6 +245,9 @@ class _HomeShellState extends State<HomeShell> {
               }
             },
             onResync: () => _openSync(isRefresh: true),
+            onReplayOnboarding: () {
+              setState(() => _replayingOnboarding = true);
+            },
             onClearData: () => widget.controller.clearAllData(),
           ),
         ),
@@ -252,6 +269,15 @@ class _HomeShellState extends State<HomeShell> {
         final data = widget.controller.data;
         final config = widget.controller.config;
         final isDark = Theme.of(context).brightness == Brightness.dark;
+
+        if ((!data.hasCompletedOnboarding && !data.hasAnyCourses) ||
+            _replayingOnboarding) {
+          return OnboardingScreen(
+            initialReminderEnabled: data.reminderEnabled,
+            initialReminderMinutes: data.reminderMinutesBefore,
+            onFinished: _handleOnboardingFinished,
+          );
+        }
 
         return Stack(
           children: [

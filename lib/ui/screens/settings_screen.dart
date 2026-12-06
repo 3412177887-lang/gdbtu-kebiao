@@ -14,6 +14,7 @@ class SettingsScreen extends StatelessWidget {
   final VoidCallback onRestoreHiddenCourses;
   final VoidCallback onCheckRemoteConfig;
   final VoidCallback onResync;
+  final VoidCallback onReplayOnboarding;
   final VoidCallback onClearData;
 
   const SettingsScreen({
@@ -28,6 +29,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onRestoreHiddenCourses,
     required this.onCheckRemoteConfig,
     required this.onResync,
+    required this.onReplayOnboarding,
     required this.onClearData,
   });
 
@@ -224,6 +226,17 @@ class SettingsScreen extends StatelessWidget {
                     '当前规则版本：${config.configVersion} · 仅下发规则，不上传个人数据',
                   ),
                   onTap: onCheckRemoteConfig,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.auto_awesome_outlined),
+                  title: const Text('重看首次引导'),
+                  subtitle: const Text('预览 3 步磨砂引导页与课前提醒设置'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onReplayOnboarding();
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(
