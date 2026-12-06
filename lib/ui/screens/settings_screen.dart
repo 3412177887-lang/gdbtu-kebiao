@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../models/app_config.dart';
 import '../../models/timetable_state.dart';
+import '../../services/native_bridge.dart';
+import '../../services/update_service.dart';
+import '../widgets/feedback_sheet.dart';
 import '../widgets/rubber_segment.dart';
+import '../widgets/update_dialog.dart';
+import 'creator_screen.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final TimetableData data;
   final AppRemoteConfig config;
   final ValueChanged<bool> onReminderToggled;
   final ValueChanged<int> onReminderMinutesChanged;
+  final Future<bool> Function() onSendTestReminder;
   final ValueChanged<bool> onShowNonCurrentWeekChanged;
   final ValueChanged<String> onStartMondayChanged;
   final ValueChanged<String> onUnexemptCourse;
@@ -23,6 +29,7 @@ class SettingsScreen extends StatelessWidget {
     required this.config,
     required this.onReminderToggled,
     required this.onReminderMinutesChanged,
+    required this.onSendTestReminder,
     required this.onShowNonCurrentWeekChanged,
     required this.onStartMondayChanged,
     required this.onUnexemptCourse,
@@ -33,8 +40,223 @@ class SettingsScreen extends StatelessWidget {
     required this.onClearData,
   });
 
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  LocalAppInfo _appInfo = LocalAppInfo.fallback;
+  bool _checkingUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppInfo();
+  }
+
+  Future<void> _loadAppInfo() async {
+    final info = await NativeBridge.getAppInfo();
+    if (mounted) {
+      setState(() => _appInfo = info);
+    }
+  }
+
+  Future<void> _checkAppUpdate() async {
+    if (_checkingUpdate) return;
+    setState(() => _checkingUpdate = true);
+    final res = await UpdateService.checkForUpdate();
+    if (!mounted) return;
+    setState(() {
+      _checkingUpdate = false;
+      _appInfo = res.localInfo;
+    });
+
+    if (res.hasUpdate && res.remote != null) {
+      await showUpdateDialog(
+        context,
+        release: res.remote!,
+        localInfo: res.localInfo,
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          res.error ?? '当前已是最新版本 v${res.localInfo.versionName}',
+        ),
+      ),
+    );
+  }
+
+  void _showPinWidgetSheet(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '一键添加桌面小组件',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '选择一款样式直接添加到手机桌面，不进 App 也能随时看教室和下节倒计时：',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.view_agenda_outlined),
+                        title: const Text('今日课表（推荐 · 宽卡）'),
+                        subtitle: const Text('展示今日最多 3 节剩余课程，课后自动切明日预告'),
+                        trailing: const Icon(Icons.add_circle_outline_rounded),
+                        onTap: () => _pinWidgetFromSheet(ctx, 'today', '今日课表'),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.crop_square_rounded),
+                        title: const Text('下一节课（小巧 · 方卡）'),
+                        subtitle: const Text('紧凑展示下一节课程名、教室与上课时间'),
+                        trailing: const Icon(Icons.add_circle_outline_rounded),
+                        onTap: () => _pinWidgetFromSheet(ctx, 'next', '下一节课'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pinWidgetFromSheet(
+    BuildContext sheetCtx,
+    String kind,
+    String label,
+  ) async {
+    final status = await NativeBridge.pinWidget(kind);
+    if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+    if (!mounted) return;
+    final msg = switch (status) {
+      PinWidgetStatus.requested => '已向系统桌面发起添加「$label」小组件，请在弹窗中确认',
+      PinWidgetStatus.unsupported =>
+        '当前桌面不支持一键唤起，请回到桌面双指捏合 → 小组件 → 找到「GClass 课刻」手动拖放',
+      PinWidgetStatus.failed => '唤起失败，请回到桌面手动添加「GClass 课刻」小组件',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  void _showReminderKeepAliveSheet(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '后台防拦截与提醒测试',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '课前提醒托管给系统闹钟，不需要 App 一直挂在后台；但小米、华为、OPPO、vivo 等系统建议开启以下两项，防止杀后台后延迟或漏弹：',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.battery_saver_rounded),
+                        title: const Text('允许后台无限制运行'),
+                        subtitle: Text(
+                          _appInfo.ignoringBattery
+                              ? '已加入系统电池优化白名单'
+                              : '点此将 GClass 课刻加入电池优化白名单',
+                        ),
+                        trailing: Icon(
+                          _appInfo.ignoringBattery
+                              ? Icons.check_circle_rounded
+                              : Icons.chevron_right_rounded,
+                          color: _appInfo.ignoringBattery
+                              ? const Color(0xFF22C55E)
+                              : null,
+                        ),
+                        onTap: () async {
+                          await NativeBridge.openBatterySettings();
+                          await _loadAppInfo();
+                        },
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.alarm_on_rounded),
+                        title: const Text('开启精准定时闹钟'),
+                        subtitle: const Text('避免系统省电把课前提醒延迟 5–15 分钟'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => NativeBridge.openExactAlarmSettings(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      final ok = await widget.onSendTestReminder();
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (mounted) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? '已预约 5 秒后弹出测试提醒，你可以立刻切回桌面或锁屏测试'
+                                  : '当前环境暂不支持本地通知（请在手机端测试）',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('发送 5 秒后测试提醒'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _pickStartMonday(BuildContext context) async {
-    final initial = data.startMondayDate;
+    final initial = widget.data.startMondayDate;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -43,11 +265,10 @@ class SettingsScreen extends StatelessWidget {
       helpText: '选择本学期第 1 周的周一日期',
     );
     if (picked == null) return;
-    // Snap to Monday of the picked week
     final monday = picked.subtract(Duration(days: picked.weekday - 1));
     final formatted =
         '${monday.year.toString().padLeft(4, '0')}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
-    onStartMondayChanged(formatted);
+    widget.onStartMondayChanged(formatted);
   }
 
   void _showBellScheduleSheet(BuildContext context) {
@@ -64,7 +285,7 @@ class SettingsScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
-              ...config.bellSchedule.map(
+              ...widget.config.bellSchedule.map(
                 (b) => ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
@@ -91,6 +312,8 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final data = widget.data;
+    final config = widget.config;
     final hiddenCount = data.courses.where((c) => c.isHidden).length;
     final syncedTime = data.lastSyncedAt;
     final syncedLabel = syncedTime == null
@@ -109,9 +332,9 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 SwitchListTile(
                   title: const Text('开启上课前本地提醒'),
-                  subtitle: const Text('无需联网，自动提前通知教室和节次'),
+                  subtitle: const Text('无需联网，托管给系统闹钟准点通知教室和节次'),
                   value: data.reminderEnabled,
-                  onChanged: onReminderToggled,
+                  onChanged: widget.onReminderToggled,
                 ),
                 if (data.reminderEnabled)
                   Padding(
@@ -137,11 +360,19 @@ class SettingsScreen extends StatelessWidget {
                             RubberSegmentItem(value: 30, label: '30分'),
                           ],
                           value: data.reminderMinutesBefore,
-                          onChanged: onReminderMinutesChanged,
+                          onChanged: widget.onReminderMinutesChanged,
                         ),
                       ],
                     ),
                   ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('后台防拦截与提醒测试'),
+                  subtitle: const Text('配置电池白名单、精准闹钟并测试锁屏弹通知'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _showReminderKeepAliveSheet(context),
+                ),
               ],
             ),
           ),
@@ -172,11 +403,19 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => _showBellScheduleSheet(context),
                 ),
                 const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.widgets_outlined),
+                  title: const Text('一键添加桌面小组件'),
+                  subtitle: const Text('直接把「今日课表」或「下一节课」放到手机桌面'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _showPinWidgetSheet(context),
+                ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('周课表显示非本周课程'),
                   subtitle: const Text('在周网格中以淡灰色显示其他周次的课'),
                   value: data.showNonCurrentWeekInGrid,
-                  onChanged: onShowNonCurrentWeekChanged,
+                  onChanged: widget.onShowNonCurrentWeekChanged,
                 ),
                 if (data.exemptCourseNames.isNotEmpty) ...[
                   const Divider(height: 1),
@@ -186,7 +425,7 @@ class SettingsScreen extends StatelessWidget {
                       title: Text('免听：$courseName'),
                       subtitle: const Text('已全周隐藏且不提醒，点右侧可恢复'),
                       trailing: TextButton(
-                        onPressed: () => onUnexemptCourse(courseName),
+                        onPressed: () => widget.onUnexemptCourse(courseName),
                         child: const Text('恢复'),
                       ),
                     ),
@@ -197,7 +436,7 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.restore_rounded),
                     title: Text('恢复单次隐藏的课程（$hiddenCount 条）'),
-                    onTap: onRestoreHiddenCourses,
+                    onTap: widget.onRestoreHiddenCourses,
                   ),
                 ],
               ],
@@ -215,7 +454,7 @@ class SettingsScreen extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.of(context).pop();
-                    onResync();
+                    widget.onResync();
                   },
                 ),
                 const Divider(height: 1),
@@ -225,7 +464,7 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: Text(
                     '当前规则版本：${config.configVersion} · 仅下发规则，不上传个人数据',
                   ),
-                  onTap: onCheckRemoteConfig,
+                  onTap: widget.onCheckRemoteConfig,
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -235,7 +474,7 @@ class SettingsScreen extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.of(context).pop();
-                    onReplayOnboarding();
+                    widget.onReplayOnboarding();
                   },
                 ),
                 const Divider(height: 1),
@@ -267,9 +506,71 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     );
                     if (ok == true) {
-                      onClearData();
+                      widget.onClearData();
                       if (context.mounted) Navigator.of(context).pop();
                     }
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _sectionTitle(context, '软件更新、反馈与关于'),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.system_update_rounded),
+                  title: const Text('检查软件更新'),
+                  subtitle: Text(
+                    '当前版本 v${_appInfo.versionName} (${_appInfo.versionCode}) · 支持应用内直装新版',
+                  ),
+                  trailing: _checkingUpdate
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chevron_right_rounded),
+                  onTap: _checkAppUpdate,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.feedback_outlined),
+                  title: const Text('意见反馈与 Bug 上报'),
+                  subtitle: const Text('遇到闪退、适配问题或好点子？直接传给作者'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showFeedbackSheet(
+                    context,
+                    configVersion: config.configVersion,
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      color: const Color(0xFF0B0E17),
+                      child: Image.asset(
+                        'assets/images/creator_avatar.png',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  title: const Text('关于制作者 · ArousX'),
+                  subtitle: const Text('只是一个校内的普通学生 · 主页与 GitHub'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CreatorScreen(
+                          versionLabel:
+                              'v${_appInfo.versionName} (${_appInfo.versionCode})',
+                        ),
+                      ),
+                    );
                   },
                 ),
               ],

@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_list_desc"
     android:initialLayout="@layout/widget_today_list"
+    android:previewLayout="@layout/widget_preview_today_list"
     android:minWidth="250dp"
     android:minHeight="120dp"
     android:targetCellWidth="4"

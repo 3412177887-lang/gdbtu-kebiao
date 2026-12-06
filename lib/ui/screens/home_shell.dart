@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../models/course.dart';
+import '../../services/update_service.dart';
 import '../widgets/aurora_background.dart';
 import '../widgets/course_detail_sheet.dart';
 import '../widgets/course_editor_sheet.dart';
 import '../widgets/course_fly_overlay.dart';
+import '../widgets/update_dialog.dart';
 import 'onboarding_screen.dart';
 import 'settings_screen.dart';
 import 'today_screen.dart';
@@ -24,6 +26,25 @@ class _HomeShellState extends State<HomeShell> {
   int _tabIndex = 0; // 0 = 今日 (Default Home), 1 = 周课表
   final GlobalKey<WeekScreenState> _weekKey = GlobalKey<WeekScreenState>();
   String? _flyingCourseId;
+  bool _checkedStartupUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 2600), _silentCheckUpdate);
+  }
+
+  Future<void> _silentCheckUpdate() async {
+    if (_checkedStartupUpdate || !mounted) return;
+    _checkedStartupUpdate = true;
+    final res = await UpdateService.checkForUpdate();
+    if (!mounted || !res.hasUpdate || res.remote == null) return;
+    await showUpdateDialog(
+      context,
+      release: res.remote!,
+      localInfo: res.localInfo,
+    );
+  }
 
   Future<void> _openSyncWithOnboarding({bool forceModal = false}) async {
     final data = widget.controller.data;
@@ -215,6 +236,7 @@ class _HomeShellState extends State<HomeShell> {
                 widget.controller.updateReminderSettings(enabled: v),
             onReminderMinutesChanged: (m) =>
                 widget.controller.updateReminderSettings(minutesBefore: m),
+            onSendTestReminder: () => widget.controller.sendTestNotification(),
             onShowNonCurrentWeekChanged: (v) =>
                 widget.controller.setShowNonCurrentWeek(v),
             onStartMondayChanged: (d) =>

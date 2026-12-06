@@ -190,6 +190,9 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Future<bool> sendTestNotification() =>
+      _notificationService.scheduleTestNotification();
+
   Future<void> updateReminderSettings({
     bool? enabled,
     int? minutesBefore,

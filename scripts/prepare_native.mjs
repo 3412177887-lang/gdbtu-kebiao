@@ -87,6 +87,9 @@ function patchAndroidManifest() {
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.RECEIVE_BOOT_COMPLETED',
     'android.permission.VIBRATE',
+    'android.permission.SCHEDULE_EXACT_ALARM',
+    'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+    'android.permission.REQUEST_INSTALL_PACKAGES',
   ];
   const permBlock = perms
     .filter((p) => !xml.includes(p))
@@ -134,6 +137,16 @@ function patchAndroidManifest() {
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="\${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 `;
     xml = xml.replace('</application>', `${receivers}    </application>`);
   }

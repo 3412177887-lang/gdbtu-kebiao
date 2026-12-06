@@ -46,6 +46,11 @@ class NotificationService {
           AndroidFlutterLocalNotificationsPlugin>();
       if (android != null) {
         final granted = await android.requestNotificationsPermission();
+        try {
+          await android.requestExactAlarmsPermission();
+        } catch (_) {
+          // Older Android or restricted ROM; fallback to inexact safely
+        }
         return granted ?? true;
       }
       final ios = _plugin.resolvePlatformSpecificImplementation<
@@ -61,6 +66,76 @@ class NotificationService {
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<bool> canScheduleExactAlarms() async {
+    if (kIsWeb) return false;
+    await init();
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return true;
+      return await android.canScheduleExactNotifications() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Schedules a one-off test notification 5 seconds from now so the user can
+  /// verify lock-screen / killed-app notification delivery on their phone.
+  Future<bool> scheduleTestNotification() async {
+    if (kIsWeb) return false;
+    await init();
+    if (!_initialized) return false;
+    await requestPermission();
+
+    final useExact = await canScheduleExactAlarms();
+    final mode = useExact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+    final fireAt = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _channelId,
+        _channelName,
+        channelDescription: _channelDesc,
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+      ),
+    );
+
+    try {
+      await _plugin.zonedSchedule(
+        9999,
+        'GClass 课刻 · 提醒测试成功',
+        useExact
+            ? '精准定时提醒已生效，杀后台也会准点弹出'
+            : '提醒已生效（建议开启精准闹钟以防延迟）',
+        fireAt,
+        details,
+        androidScheduleMode: mode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return true;
+    } catch (_) {
+      try {
+        await _plugin.show(
+          9999,
+          'GClass 课刻 · 提醒测试成功',
+          '通知通道正常，建议同时在设置里开启后台防拦截',
+          details,
+        );
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
   }
 
@@ -82,6 +157,11 @@ class NotificationService {
     if (!data.reminderEnabled || !data.hasAnyCourses) {
       return 0;
     }
+
+    final useExact = await canScheduleExactAlarms();
+    final scheduleMode = useExact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
 
     final leadMinutes = data.reminderMinutesBefore.clamp(5, 60);
     final now = tz.TZDateTime.now(tz.local);
@@ -140,13 +220,28 @@ class NotificationService {
             '${bell.start} · $periodLabel · $room',
             notifyAt,
             details,
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            androidScheduleMode: scheduleMode,
             uiLocalNotificationDateInterpretation:
                 UILocalNotificationDateInterpretation.absoluteTime,
           );
           scheduledCount++;
         } catch (_) {
-          // Ignore individual scheduling errors on restricted devices
+          // Fallback to inexact if exact was revoked mid-loop
+          try {
+            await _plugin.zonedSchedule(
+              id,
+              '$leadMinutes分钟后上课：${course.name}',
+              '${bell.start} · $periodLabel · $room',
+              notifyAt,
+              details,
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              uiLocalNotificationDateInterpretation:
+                  UILocalNotificationDateInterpretation.absoluteTime,
+            );
+            scheduledCount++;
+          } catch (_) {
+            // Ignore individual scheduling errors on restricted devices
+          }
         }
       }
     }
