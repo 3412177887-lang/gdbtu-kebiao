@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../models/app_config.dart';
 import '../../models/course.dart';
@@ -48,6 +49,7 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
   bool _hideWebViewWithMetaBalls = true;
   bool _userForcedWebViewVisible = false;
   bool _showSlowFallbackButton = false;
+  bool _syncCompleted = false;
   bool _finished = false;
   double _loadProgress = 0;
 
@@ -250,6 +252,19 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
           final semName =
               (state['semesterName'] as String?) ?? _detectedSemesterName;
 
+          // Morph MetaBalls fluid into an emerald green checkmark before popping
+          if (mounted) {
+            HapticFeedback.mediumImpact();
+            setState(() {
+              _hideWebViewWithMetaBalls = true;
+              _userForcedWebViewVisible = false;
+              _syncCompleted = true;
+              _statusTitle = '同步完成';
+              _statusSubtitle = '已读取 ${courses.length} 条排课，正在打开课表';
+            });
+            await Future<void>.delayed(const Duration(milliseconds: 950));
+          }
+
           if (mounted) {
             Navigator.of(context).pop(
               SyncPayload(
@@ -415,17 +430,20 @@ class _WebViewSyncScreenState extends State<WebViewSyncScreen> {
                       children: [
                         const Spacer(),
                         SizedBox(
-                          height: 360,
-                          width: double.infinity,
+                          height: 230,
+                          width: 260,
                           child: MetaBallsCanvas(
                             color: Colors.white,
+                            successColor: const Color(0xFF22C55E),
+                            completed: _syncCompleted,
                             ballCount: 15,
                             speed: 0.34,
-                            animationSize: 30,
+                            animationSize: 44,
+                            clumpFactor: 0.78,
                             stickiness: 0.5,
                             stretch: 0.5,
                             wobble: 0.5,
-                            cursorBallSize: 3.0,
+                            cursorBallSize: 2.4,
                             clickBurst: true,
                             intro: true,
                           ),

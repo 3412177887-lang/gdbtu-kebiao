@@ -3,11 +3,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-/// Native Flutter port of React Bits <MetaBalls /> (orbit motion, stickiness,
-/// stretch, wobble, intro budding, pointer cursor ball & clickBurst splash)
-/// rendered with GPU-accelerated gooey metaball alpha-threshold compositing.
+/// Native Flutter port of React Bits <MetaBalls /> with compact proportions and
+/// a physical fluid-coalesce state: when [completed] becomes true, all orbiting
+/// metaballs smoothly spring onto a checkmark path and merge into a glowing
+/// emerald green liquid checkmark.
 class MetaBallsCanvas extends StatefulWidget {
   final Color color;
+  final Color successColor;
+  final bool completed;
   final int ballCount;
   final double speed;
   final double animationSize;
@@ -22,14 +25,16 @@ class MetaBallsCanvas extends StatefulWidget {
   const MetaBallsCanvas({
     super.key,
     this.color = Colors.white,
+    this.successColor = const Color(0xFF22C55E),
+    this.completed = false,
     this.ballCount = 15,
-    this.speed = 0.32,
-    this.animationSize = 30.0,
-    this.clumpFactor = 1.0,
+    this.speed = 0.34,
+    this.animationSize = 44.0,
+    this.clumpFactor = 0.78,
     this.stickiness = 0.5,
     this.stretch = 0.5,
     this.wobble = 0.5,
-    this.cursorBallSize = 2.8,
+    this.cursorBallSize = 2.4,
     this.clickBurst = true,
     this.intro = true,
   });
@@ -70,11 +75,13 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
 
   late final Ticker _ticker;
   late final List<_MetaBallBody> _balls;
+  late final List<Offset> _checkPoints;
 
   Duration _lastElapsed = Duration.zero;
   double _phase = 0;
   double _clock = 0;
   double _introAt = 0;
+  double _completeProgress = 0; // 0 -> 1 smooth color & radius morph
 
   // Cursor / pointer ball state
   double _cx = 0, _cy = 0, _cvx = 0, _cvy = 0;
@@ -83,7 +90,7 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
   bool _cursorReady = false;
   bool _pointerInside = false;
   double _px = 0, _py = 0;
-  Size _viewSize = const Size(360, 480);
+  Size _viewSize = const Size(260, 240);
 
   static double _fract(double x) => x - x.floorToDouble();
 
@@ -127,11 +134,34 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
         : 1 - math.pow(-2 * x + 2, 3).toDouble() / 2;
   }
 
+  /// Generates [total] evenly spaced anchor points along a classic checkmark ✓.
+  static List<Offset> _buildCheckmarkPoints(int total) {
+    const a = Offset(-5.4, 0.3);
+    const b = Offset(-1.5, -3.8);
+    const c = Offset(5.9, 4.3);
+    final len1 = (b - a).distance;
+    final len2 = (c - b).distance;
+    final totalLen = len1 + len2;
+
+    return List.generate(total, (i) {
+      final frac = total <= 1 ? 0.5 : i / (total - 1);
+      final dist = frac * totalLen;
+      if (dist <= len1) {
+        final t = dist / len1;
+        return Offset.lerp(a, b, t)!;
+      } else {
+        final t = (dist - len1) / len2;
+        return Offset.lerp(b, c, t)!;
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _introAt = widget.intro ? 0.0 : -1.0;
     final count = widget.ballCount.clamp(1, 30);
+    _checkPoints = _buildCheckmarkPoints(count + 1);
     _balls = List.generate(count, (index) {
       final h1 = _hash31((index + 1).toDouble());
       final h2 = _hash33(h1);
@@ -140,8 +170,8 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
         rate: 0.1 * math.pi + h1[1] * 0.3 * math.pi,
         reach: 4.5 + h1[1] * 4.5,
         toggle: (h2[0] * 2).floor(),
-        radius: 0.7 + h2[2] * 1.45,
-        delay: 0.08 + _fract(h1[2] * 7.31 + h2[1] * 3.17) * 0.5,
+        radius: 0.65 + h2[2] * 1.35,
+        delay: 0.08 + _fract(h1[2] * 7.31 + h2[1] * 3.17) * 0.45,
       );
     });
 
@@ -162,28 +192,41 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
     final dt = dtRaw.clamp(0.001, 0.045);
 
     _clock += dt;
+    if (widget.completed) {
+      _completeProgress = (_completeProgress + dt * 2.6).clamp(0.0, 1.0);
+    } else {
+      _completeProgress = (_completeProgress - dt * 3.0).clamp(0.0, 1.0);
+    }
+
     final lookSize = _introAt < 0 ? 1.0 : _easeOut((_clock - _introAt) / 0.5);
     final lookTime = _introAt < 0 ? double.infinity : (_clock - _introAt);
 
-    // Move cursor ball (follows finger/pointer or orbits smoothly)
-    final halfH = widget.animationSize / 2;
-    final halfW = halfH * (_viewSize.width / math.max(1.0, _viewSize.height));
+    // Move cursor ball (to last checkmark tip when completed, otherwise orbit/pointer)
     double tx, ty;
-    if (_pointerInside) {
+    if (widget.completed) {
+      final tip = _checkPoints.last;
+      tx = tip.dx;
+      ty = tip.dy;
+    } else if (_pointerInside) {
       tx = _px;
       ty = _py;
     } else {
+      final halfH = widget.animationSize / 2;
+      final halfW = halfH * (_viewSize.width / math.max(1.0, _viewSize.height));
       final out =
           lookTime.isInfinite ? 1.0 : _easeInOut((lookTime - 0.65) / 1.2);
-      tx = math.cos(_clock * widget.speed * 1.2) * halfW * 0.3 * out;
-      ty = math.sin(_clock * widget.speed * 1.2) * halfH * 0.3 * out;
+      tx = math.cos(_clock * widget.speed * 1.2) * halfW * 0.25 * out;
+      ty = math.sin(_clock * widget.speed * 1.2) * halfH * 0.25 * out;
     }
+
     if (!_cursorReady) {
       _cx = tx;
       _cy = ty;
       _cursorReady = true;
     }
-    final follow = 1.0 - math.pow(1.0 - 0.12, dt * 60).toDouble();
+    final follow = widget.completed
+        ? (1.0 - math.pow(1.0 - 0.22, dt * 60).toDouble())
+        : (1.0 - math.pow(1.0 - 0.12, dt * 60).toDouble());
     final nx = _cx + (tx - _cx) * follow;
     final ny = _cy + (ty - _cy) * follow;
     final blend = 1.0 - math.exp(-dt / 0.05);
@@ -192,14 +235,12 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
     _cx = nx;
     _cy = ny;
 
-    // Sub-step physics for silky stability
     final subSteps = math.max(1, (dt / (1 / 180)).ceil());
     final h = dt / subSteps;
     for (var s = 0; s < subSteps; s++) {
       _stepPhysics(h, lookSize, lookTime);
     }
 
-    // Cursor stretch/wobble + clickBurst pulse spring
     _deformCursor(dt);
     _pulseVel += (-170 * _pulse - 2 * 0.42 * 13 * _pulseVel) * dt;
     _pulse = math.max(-0.4, _pulse + _pulseVel * dt);
@@ -208,6 +249,23 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
   }
 
   void _stepPhysics(double h, double lookSize, double lookTime) {
+    if (widget.completed) {
+      // Pull every metaball crisply onto the checkmark spine with organic liquid settle
+      for (var i = 0; i < _balls.length; i++) {
+        final b = _balls[i];
+        final target = _checkPoints[i];
+        b.fx = 58.0 * (target.dx - b.x) - 11.5 * b.vx;
+        b.fy = 58.0 * (target.dy - b.y) - 11.5 * b.vy;
+        b.vx += b.fx * h;
+        b.vy += b.fy * h;
+        b.x += b.vx * h;
+        b.y += b.vy * h;
+        b.a *= (1.0 - 8.0 * h).clamp(0.0, 1.0);
+        b.b *= (1.0 - 8.0 * h).clamp(0.0, 1.0);
+      }
+      return;
+    }
+
     final pull = 36.0 * widget.stickiness.clamp(0.0, 1.0);
     const reachFactor = 1.414;
     final cursorR =
@@ -234,7 +292,6 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
       ball.fy = 20 * (y - ball.y) - 5.4 * (ball.vy - ball.avy);
     }
 
-    // Pairwise sticky attraction & core repulsion
     for (var i = 0; i < _balls.length; i++) {
       final p = _balls[i];
       final rp = p.radius * _visibleScale * lookSize;
@@ -267,7 +324,6 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
         q.fy -= (ny * force) / (rq * rq + 0.05);
       }
 
-      // Interaction with cursor ball
       final dx = _cx - p.x;
       final dy = _cy - p.y;
       final dist = math.sqrt(dx * dx + dy * dy);
@@ -291,7 +347,6 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
       }
     }
 
-    // Integrate + velocity stretch/wobble
     final zeta = 0.85 - 0.68 * widget.wobble.clamp(0.0, 1.0);
     const omega = 13.0;
     for (final b in _balls) {
@@ -324,6 +379,11 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
   }
 
   void _deformCursor(double h) {
+    if (widget.completed) {
+      _ca *= (1.0 - 8.0 * h).clamp(0.0, 1.0);
+      _cb *= (1.0 - 8.0 * h).clamp(0.0, 1.0);
+      return;
+    }
     final spd = math.sqrt(_cvx * _cvx + _cvy * _cvy);
     final amt = 0.55 * widget.stretch * _tanh(spd / 14.0);
     var ta = 0.0, tb = 0.0;
@@ -353,9 +413,9 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
   }
 
   void _triggerBurst(Offset local) {
-    if (!widget.clickBurst) return;
+    if (!widget.clickBurst || widget.completed) return;
     final w = _toWorld(local);
-    final radius = widget.animationSize * 0.45;
+    final radius = widget.animationSize * 0.42;
     for (final b in _balls) {
       final dx = b.x - w.dx;
       final dy = b.y - w.dy;
@@ -372,11 +432,17 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
   @override
   Widget build(BuildContext context) {
     final lookSize = _introAt < 0 ? 1.0 : _easeOut((_clock - _introAt) / 0.5);
+    final currentColor = Color.lerp(
+      widget.color,
+      widget.successColor,
+      _easeOut(_completeProgress),
+    )!;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         _viewSize = Size(
-          constraints.maxWidth.isFinite ? constraints.maxWidth : 360,
-          constraints.maxHeight.isFinite ? constraints.maxHeight : 420,
+          constraints.maxWidth.isFinite ? constraints.maxWidth : 260,
+          constraints.maxHeight.isFinite ? constraints.maxHeight : 240,
         );
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -413,8 +479,9 @@ class _MetaBallsCanvasState extends State<MetaBallsCanvas>
               cursorRadius:
                   widget.cursorBallSize * lookSize * (1.0 + _pulse),
               lookSize: lookSize,
+              completeProgress: _completeProgress,
               animationSize: widget.animationSize,
-              color: widget.color,
+              color: currentColor,
             ),
           ),
         );
@@ -431,6 +498,7 @@ class _MetaBallsPainter extends CustomPainter {
   final double cursorB;
   final double cursorRadius;
   final double lookSize;
+  final double completeProgress;
   final double animationSize;
   final Color color;
 
@@ -442,6 +510,7 @@ class _MetaBallsPainter extends CustomPainter {
     required this.cursorB,
     required this.cursorRadius,
     required this.lookSize,
+    required this.completeProgress,
     required this.animationSize,
     required this.color,
   });
@@ -453,8 +522,6 @@ class _MetaBallsPainter extends CustomPainter {
     final cx = size.width / 2;
     final cy = size.height / 2;
 
-    // ColorMatrix alpha-threshold produces true gooey liquid metaball merging
-    // when combined with blurred circles drawn inside the layer.
     final r = (color.r * 255.0).roundToDouble();
     final g = (color.g * 255.0).roundToDouble();
     final b = (color.b * 255.0).roundToDouble();
@@ -468,13 +535,17 @@ class _MetaBallsPainter extends CustomPainter {
 
     canvas.saveLayer(rect, thresholdPaint);
 
-    final blurSigma = (pxPerUnit * 0.92).clamp(8.0, 22.0);
+    final blurSigma = (pxPerUnit * 0.95).clamp(6.0, 16.0);
     final blobPaint = Paint()
       ..color = Colors.white
       ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, blurSigma);
 
+    const checkStrokeRadius = 1.25;
     for (final ball in balls) {
-      final radPx = ball.radius * lookSize * pxPerUnit * 1.15;
+      final rawRad = ball.radius * lookSize;
+      final blendedRad =
+          rawRad + (checkStrokeRadius - rawRad) * completeProgress;
+      final radPx = blendedRad * pxPerUnit * 1.15;
       if (radPx <= 0.5) continue;
       _drawDeformedBlob(
         canvas,
@@ -487,7 +558,9 @@ class _MetaBallsPainter extends CustomPainter {
       );
     }
 
-    final cRadPx = cursorRadius * pxPerUnit * 1.12;
+    final cBlendedRad =
+        cursorRadius + (checkStrokeRadius - cursorRadius) * completeProgress;
+    final cRadPx = cBlendedRad * pxPerUnit * 1.12;
     if (cRadPx > 0.5) {
       _drawDeformedBlob(
         canvas,
