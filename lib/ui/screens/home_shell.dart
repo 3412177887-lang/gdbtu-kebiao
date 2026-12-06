@@ -272,7 +272,7 @@ class _HomeShellState extends State<HomeShell> {
                 heightFraction: 0.45,
                 speed: 1.0,
                 glow: 0.6,
-                opacity: isDark ? 0.42 : 0.45,
+                opacity: isDark ? 0.85 : 0.65,
                 lightMode: !isDark,
               ),
             ),

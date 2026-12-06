@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 /// Native Flutter port of React Bits `<Aurora />` hanging from the top of the
-/// viewport (`colorStops: [#10b981, #3b82f6, #ffffff]`, smooth multi-layer
-/// flowing wave curtains with soft glow spill and light/dark adaptation).
+/// viewport (`colorStops: [#10b981, #3b82f6, #ffffff]`, flowing wave curtains
+/// with luminous glow spill and light/dark adaptation).
 class AuroraBackground extends StatefulWidget {
   final List<Color> colorStops;
   final double amplitude;
@@ -29,7 +29,7 @@ class AuroraBackground extends StatefulWidget {
     this.heightFraction = 0.45,
     this.speed = 1.0,
     this.glow = 0.6,
-    this.opacity = 0.72,
+    this.opacity = 0.9,
     this.lightMode = false,
     this.intro = true,
   });
@@ -67,7 +67,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
 
     _time += dt * widget.speed;
     if (_reveal < 1.0) {
-      _reveal = (_reveal + dt / 2.0).clamp(0.0, 1.0);
+      _reveal = (_reveal + dt / 1.6).clamp(0.0, 1.0);
     }
     if (mounted) setState(() {});
   }
@@ -78,7 +78,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
     final revealEased =
         reduce ? 1.0 : (1.0 - math.pow(1.0 - _reveal, 3).toDouble());
     final effectiveOpacity =
-        widget.lightMode ? widget.opacity * 0.42 : widget.opacity;
+        widget.lightMode ? widget.opacity * 0.5 : widget.opacity;
 
     return IgnorePointer(
       child: RepaintBoundary(
@@ -124,11 +124,10 @@ class _AuroraPainter extends CustomPainter {
     required this.lightMode,
   });
 
-  /// Smooth pseudo-noise combining incommensurate harmonics for organic aurora waves.
   double _waveNoise(double x, double t, double seed) {
-    final w1 = math.sin(x * 2.1 + t * 0.65 + seed);
-    final w2 = math.sin(x * 3.7 - t * 0.48 + seed * 1.7 + w1 * 0.55) * 0.52;
-    final w3 = math.cos(x * 6.3 + t * 0.82 - seed * 0.9) * 0.22;
+    final w1 = math.sin(x * 2.0 + t * 0.85 + seed);
+    final w2 = math.sin(x * 3.5 - t * 0.62 + seed * 1.7 + w1 * 0.6) * 0.52;
+    final w3 = math.cos(x * 5.8 + t * 0.95 - seed * 0.9) * 0.22;
     return (w1 + w2 + w3) / 1.74;
   }
 
@@ -137,42 +136,67 @@ class _AuroraPainter extends CustomPainter {
     if (size.isEmpty || reveal <= 0.001) return;
 
     final baseHeight = size.height * heightFraction;
-    final effectiveH = baseHeight * (0.35 + 0.65 * reveal);
+    final effectiveH = baseHeight * (0.4 + 0.6 * reveal);
+    final stops = colorStops.length >= 2
+        ? colorStops
+        : const [Color(0xFF10B981), Color(0xFF3B82F6), Color(0xFFFFFFFF)];
 
-    // Draw 2 depth curtains (rear softer glow curtain + primary vibrant curtain)
+    // 1. Soft atmospheric top wash so the upper edge glows immediately
+    final topWashRect = Rect.fromLTWH(0, 0, size.width, effectiveH * 1.15);
+    final washColors = stops
+        .map((c) => c.withValues(alpha: (opacity * 0.28 * reveal).clamp(0.0, 1.0)))
+        .toList();
+    canvas.saveLayer(topWashRect, Paint());
+    canvas.drawRect(
+      topWashRect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(size.width, 0),
+          washColors,
+          List.generate(washColors.length, (i) => i / (washColors.length - 1)),
+        ),
+    );
+    canvas.drawRect(
+      topWashRect,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, effectiveH * 1.15),
+          [Colors.white, Colors.white.withValues(alpha: 0.4), Colors.transparent],
+          const [0.0, 0.45, 1.0],
+        ),
+    );
+    canvas.restore();
+
+    // 2. Two flowing aurora wave curtains (rear glow + front vibrant ribbon)
     for (var layer = 1; layer >= 0; layer--) {
-      final layerFactor = layer == 0 ? 1.0 : 0.45;
-      final pace = time * (layer == 0 ? 1.0 : 0.72);
+      final isFront = layer == 0;
+      final pace = time * (isFront ? 1.0 : 0.72);
       final seed = layer * 4.3;
-      final layerHeight = effectiveH * (layer == 0 ? 1.0 : 1.18);
-      final waveAmp = size.height * 0.065 * amplitude * (layer == 0 ? 1.0 : 0.85);
+      final layerHeight = effectiveH * (isFront ? 0.86 : 1.04);
+      final waveAmp =
+          size.height * 0.068 * amplitude * (isFront ? 1.0 : 0.9);
 
-      final path = Path()..moveTo(-24, -24);
-      const steps = 36;
+      final path = Path()..moveTo(-28, -28);
+      const steps = 40;
       for (var i = 0; i <= steps; i++) {
         final u = i / steps;
-        final x = -24 + (size.width + 48) * u;
-        final n = _waveNoise(u * 2.4, pace, seed);
+        final x = -28 + (size.width + 56) * u;
+        final n = _waveNoise(u * 2.5, pace, seed);
         final y = layerHeight + n * waveAmp;
         path.lineTo(x, y);
       }
-      path.lineTo(size.width + 24, -24);
+      path.lineTo(size.width + 28, -28);
       path.close();
 
-      // Slowly drift the left-to-right aurora stops for living motion
-      final shift = 0.08 * math.sin(pace * 0.45 + layer * 1.8);
-      final gradRect = Rect.fromLTWH(
-        -size.width * 0.15 + size.width * shift,
-        0,
-        size.width * 1.3,
-        layerHeight + waveAmp,
-      );
+      final shift = 0.09 * math.sin(pace * 0.55 + layer * 1.9);
+      final gradLeft = -size.width * 0.1 + size.width * shift;
+      final gradRight = gradLeft + size.width * 1.2;
 
-      final stops = colorStops.length >= 2
-          ? colorStops
-          : const [Color(0xFF10B981), Color(0xFF3B82F6), Color(0xFFFFFFFF)];
-
-      final layerAlpha = (opacity * reveal * layerFactor).clamp(0.0, 1.0);
+      final layerAlpha =
+          (opacity * reveal * (isFront ? 0.72 : 0.42)).clamp(0.0, 1.0);
       final modulatedColors = stops.map((c) {
         final toned = lightMode
             ? Color.lerp(c, const Color(0xFF3B82F6), 0.18)!
@@ -181,18 +205,19 @@ class _AuroraPainter extends CustomPainter {
       }).toList();
 
       final blurSigma =
-          (24.0 + blend * 30.0 + glow * 26.0) * (layer == 0 ? 1.0 : 1.35);
-
-      // Horizontal color shader multiplied by vertical top-to-bottom fade
-      canvas.saveLayer(
-        Rect.fromLTWH(0, 0, size.width, layerHeight + waveAmp + blurSigma * 2),
-        Paint(),
+          (14.0 + blend * 16.0 + glow * 14.0) * (isFront ? 1.0 : 1.45);
+      final bounds = Rect.fromLTWH(
+        0,
+        0,
+        size.width,
+        math.min(size.height, layerHeight + waveAmp + blurSigma * 2.2),
       );
 
+      canvas.saveLayer(bounds, Paint());
       final auroraPaint = Paint()
         ..shader = ui.Gradient.linear(
-          Offset(gradRect.left, 0),
-          Offset(gradRect.right, 0),
+          Offset(gradLeft, 0),
+          Offset(gradRight, 0),
           modulatedColors,
           List.generate(
             modulatedColors.length,
@@ -200,26 +225,24 @@ class _AuroraPainter extends CustomPainter {
           ),
         )
         ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, blurSigma);
-
       canvas.drawPath(path, auroraPaint);
 
-      // Soft vertical fade-out mask so the bottom edge melts seamlessly into the background
-      final fadeMaskPaint = Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(0, layerHeight + waveAmp + blurSigma * 0.8),
-          [
-            Colors.white.withValues(alpha: 0.95),
-            Colors.white.withValues(alpha: 0.72),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-          const [0.0, 0.55, 1.0],
-        );
-
+      // Vertical feather fade into the dark/light canvas below
       canvas.drawRect(
-        Rect.fromLTWH(0, 0, size.width, layerHeight + waveAmp + blurSigma * 2),
-        fadeMaskPaint,
+        bounds,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+            Offset.zero,
+            Offset(0, bounds.height),
+            [
+              Colors.white,
+              Colors.white.withValues(alpha: 0.85),
+              Colors.white.withValues(alpha: 0.25),
+              Colors.transparent,
+            ],
+            const [0.0, 0.42, 0.78, 1.0],
+          ),
       );
       canvas.restore();
     }
