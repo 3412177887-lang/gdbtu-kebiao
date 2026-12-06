@@ -58,7 +58,22 @@ function patchAndroidGradle() {
     content = content.replace(/defaultConfig\s*\{/, `defaultConfig {\n${flag}`);
   }
 
-  // 4. Add desugar_jdk_libs dependency
+  // 4. Attach ProGuard / R8 keep rules for Release builds (prevents ScheduledNotificationReceiver Gson crash)
+  const proguardSrc = path.join(rootDir, 'native/android/proguard-rules.pro');
+  const proguardDst = path.join(rootDir, 'android/app/proguard-rules.pro');
+  if (fs.existsSync(proguardSrc)) {
+    fs.copyFileSync(proguardSrc, proguardDst);
+  }
+  if (!content.includes('proguard-rules.pro')) {
+    const pgLine = isKts
+      ? '            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")\n'
+      : "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\n";
+    if (/release\s*\{/.test(content)) {
+      content = content.replace(/release\s*\{/, `release {\n${pgLine}`);
+    }
+  }
+
+  // 5. Add desugar_jdk_libs dependency
   if (!content.includes('desugar_jdk_libs')) {
     const depLine = isKts
       ? '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
