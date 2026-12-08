@@ -6,7 +6,7 @@ on:
 jobs:
   build-ios-unsigned:
     name: Build iOS IPA (no codesign)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - name: Checkout repository
