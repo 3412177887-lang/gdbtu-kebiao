@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import '../../models/app_config.dart';
 import '../widgets/frosted_stepper.dart';
 import '../widgets/rubber_segment.dart';
 
 class OnboardingResult {
+  final String campusId;
   final bool reminderEnabled;
   final int reminderMinutesBefore;
   final bool startSyncImmediately;
 
   const OnboardingResult({
+    required this.campusId,
     required this.reminderEnabled,
     required this.reminderMinutesBefore,
     required this.startSyncImmediately,
@@ -19,6 +22,7 @@ class OnboardingResult {
 /// sync on the initial empty screen or replays onboarding from settings.
 Future<OnboardingResult?> showSyncOnboardingModal(
   BuildContext context, {
+  String initialCampusId = AppRemoteConfig.campusXinghu,
   bool initialReminderEnabled = true,
   int initialReminderMinutes = 15,
 }) {
@@ -30,6 +34,7 @@ Future<OnboardingResult?> showSyncOnboardingModal(
     transitionDuration: const Duration(milliseconds: 260),
     pageBuilder: (ctx, _, __) {
       return _SyncOnboardingDialog(
+        initialCampusId: initialCampusId,
         initialReminderEnabled: initialReminderEnabled,
         initialReminderMinutes: initialReminderMinutes,
       );
@@ -54,10 +59,12 @@ Future<OnboardingResult?> showSyncOnboardingModal(
 }
 
 class _SyncOnboardingDialog extends StatefulWidget {
+  final String initialCampusId;
   final bool initialReminderEnabled;
   final int initialReminderMinutes;
 
   const _SyncOnboardingDialog({
+    required this.initialCampusId,
     required this.initialReminderEnabled,
     required this.initialReminderMinutes,
   });
@@ -67,12 +74,14 @@ class _SyncOnboardingDialog extends StatefulWidget {
 }
 
 class _SyncOnboardingDialogState extends State<_SyncOnboardingDialog> {
+  late String _campusId;
   late bool _reminderEnabled;
   late int _reminderMinutes;
 
   @override
   void initState() {
     super.initState();
+    _campusId = widget.initialCampusId;
     _reminderEnabled = widget.initialReminderEnabled;
     _reminderMinutes = widget.initialReminderMinutes;
   }
@@ -80,6 +89,7 @@ class _SyncOnboardingDialogState extends State<_SyncOnboardingDialog> {
   void _finish({required bool syncNow}) {
     Navigator.of(context).pop(
       OnboardingResult(
+        campusId: _campusId,
         reminderEnabled: _reminderEnabled,
         reminderMinutesBefore: _reminderMinutes,
         startSyncImmediately: syncNow,
@@ -153,8 +163,8 @@ class _SyncOnboardingDialogState extends State<_SyncOnboardingDialog> {
                     onFinalStepCompleted: () => _finish(syncNow: true),
                     steps: [
                       StepperStepData(
-                        title: '欢迎',
-                        child: _stepWelcome(context),
+                        title: '校区',
+                        child: _stepCampus(context),
                       ),
                       StepperStepData(
                         title: '提醒',
@@ -188,44 +198,127 @@ class _SyncOnboardingDialogState extends State<_SyncOnboardingDialog> {
     );
   }
 
-  Widget _stepWelcome(BuildContext context) {
+  Widget _stepCampus(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          '一秒打开今日课程',
+          '请选择你所在的校区',
           style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
-          '登录一次学校官方统一身份认证，整学期课表与校历 100% 存本机，不记录密码，断网照样秒开。',
+          '两个校区作息时间不同，选好后自动匹配上下课时间与提醒，之后随时可在设置里切换或自定义微调。',
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 13,
             height: 1.5,
             color: scheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 16),
-        _bullet(
+        const SizedBox(height: 14),
+        _campusOptionCard(
           context,
-          Icons.bolt_rounded,
-          '今日优先主页',
-          '高亮下一节课倒计时，课后自动预告明天早课',
+          id: AppRemoteConfig.campusXinghu,
+          title: '星湖校区',
+          subtitle: '上午 08:00 起 · 下午 14:30 起 · 晚课 19:30 起',
         ),
-        _bullet(
+        const SizedBox(height: 10),
+        _campusOptionCard(
           context,
-          Icons.grid_view_rounded,
-          '气泡周课表 & 重修免听',
-          '同课名全周同色，重修撞课可一键整门免听',
+          id: AppRemoteConfig.campusDawang,
+          title: '大旺校区',
+          subtitle: '上午 08:15 起 · 下午 14:15 起 · 晚课 19:30 起',
         ),
-        _bullet(
-          context,
-          Icons.shield_outlined,
-          '仅连官方 · 离线安全',
-          '账号密码只在学校官网验证，绝不上传第三方',
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Icon(
+              Icons.shield_outlined,
+              size: 15,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '100% 本机离线解析，账号密码绝不上传第三方',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  Widget _campusOptionCard(
+    BuildContext context, {
+    required String id,
+    required String title,
+    required String subtitle,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = _campusId == id;
+    return Material(
+      color: selected
+          ? const Color(0xFF3B82F6).withValues(alpha: 0.14)
+          : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () => setState(() => _campusId = id),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFF3B82F6)
+                  : scheme.outlineVariant.withValues(alpha: 0.4),
+              width: selected ? 1.8 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                size: 20,
+                color: selected
+                    ? const Color(0xFF3B82F6)
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -309,78 +402,54 @@ class _SyncOnboardingDialogState extends State<_SyncOnboardingDialog> {
             color: scheme.primaryContainer.withValues(alpha: 0.35),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.notifications_active_outlined,
-                size: 18,
-                color: scheme.primary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _reminderEnabled
-                      ? '已开启课前 $_reminderMinutes 分钟自动提醒'
-                      : '课前提醒已关闭（后续可随时开启）',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Icon(
+                    Icons.location_city_rounded,
+                    size: 18,
+                    color: scheme.primary,
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '已选作息：${AppRemoteConfig.campusDisplayName(_campusId)}（${_campusId == AppRemoteConfig.campusDawang ? "08:15" : "08:00"} 上课）',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    Icons.notifications_active_outlined,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _reminderEnabled
+                          ? '已开启课前 $_reminderMinutes 分钟自动提醒'
+                          : '课前提醒已关闭（后续可随时开启）',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _bullet(
-    BuildContext context,
-    IconData icon,
-    String title,
-    String desc,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: const Color(0xFF3B82F6).withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, size: 16, color: const Color(0xFF60A5FA)),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  desc,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -179,21 +179,25 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> completeOnboarding({
+    required String campusId,
     required bool reminderEnabled,
     required int reminderMinutesBefore,
   }) async {
     if (reminderEnabled) {
       await _notificationService.requestPermission();
     }
+    final campusChanged = _data.campusId != campusId;
     _data = _data.copyWith(
       hasCompletedOnboarding: true,
+      campusId: campusId,
+      clearCustomBellSchedule: campusChanged,
       reminderEnabled: reminderEnabled,
       reminderMinutesBefore: reminderMinutesBefore,
     );
     await _storageService.saveTimetable(_data);
     notifyListeners();
     if (_data.hasAnyCourses) {
-      await _notificationService.rescheduleAll(_data, config);
+      await _syncSideEffects();
     }
   }
 

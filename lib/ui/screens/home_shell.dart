@@ -38,11 +38,13 @@ class _HomeShellState extends State<HomeShell> {
     if (!data.hasAnyCourses || forceModal) {
       final result = await showSyncOnboardingModal(
         context,
+        initialCampusId: data.campusId,
         initialReminderEnabled: data.reminderEnabled,
         initialReminderMinutes: data.reminderMinutesBefore,
       );
       if (result == null || !mounted) return;
       await widget.controller.completeOnboarding(
+        campusId: result.campusId,
         reminderEnabled: result.reminderEnabled,
         reminderMinutesBefore: result.reminderMinutesBefore,
       );
