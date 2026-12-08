@@ -23,7 +23,12 @@ class AppController extends ChangeNotifier {
   late TimetableData _data;
 
   bool get isReady => _isReady;
-  AppRemoteConfig get config => _config;
+  AppRemoteConfig get config => _isReady
+      ? _config.withEffectiveBellSchedule(
+          campusId: _data.campusId,
+          customBellSchedule: _data.customBellSchedule,
+        )
+      : _config;
   TimetableData get data => _data;
 
   Future<void> initialize() async {
@@ -39,10 +44,10 @@ class AppController extends ChangeNotifier {
     // Non-blocking startup tasks: init widgets/notifications + silent remote config check
     await _widgetService.init();
     await _notificationService.init();
-    await _widgetService.syncWidgets(_data, _config);
+    await _widgetService.syncWidgets(_data, config);
     if (_data.hasAnyCourses &&
         (_data.reminderEnabled || _data.calendarReminderEnabled)) {
-      await _notificationService.rescheduleAll(_data, _config);
+      await _notificationService.rescheduleAll(_data, config);
     }
 
     // Refresh remote config in background (never blocks cold start)
@@ -50,7 +55,7 @@ class AppController extends ChangeNotifier {
     if (updatedConfig != null) {
       _config = updatedConfig;
       notifyListeners();
-      await _widgetService.syncWidgets(_data, _config);
+      await _widgetService.syncWidgets(_data, config);
     }
   }
 
@@ -188,7 +193,7 @@ class AppController extends ChangeNotifier {
     await _storageService.saveTimetable(_data);
     notifyListeners();
     if (_data.hasAnyCourses) {
-      await _notificationService.rescheduleAll(_data, _config);
+      await _notificationService.rescheduleAll(_data, config);
     }
   }
 
@@ -202,7 +207,7 @@ class AppController extends ChangeNotifier {
     if (enabled) {
       final result = await _notificationService.syncSystemCalendar(
         _data,
-        _config,
+        config,
         requestPerm: true,
       );
       if (result.isOk) {
@@ -223,7 +228,7 @@ class AppController extends ChangeNotifier {
   Future<CalendarSyncResult> syncCalendarNow() =>
       _notificationService.syncSystemCalendar(
         _data,
-        _config,
+        config,
         requestPerm: true,
       );
 
@@ -240,7 +245,28 @@ class AppController extends ChangeNotifier {
     );
     await _storageService.saveTimetable(_data);
     notifyListeners();
-    await _notificationService.rescheduleAll(_data, _config);
+    await _notificationService.rescheduleAll(_data, config);
+  }
+
+  Future<void> setCampus(String campusId) async {
+    if (_data.campusId == campusId && !_data.hasCustomBellSchedule) return;
+    _data = _data.copyWith(
+      campusId: campusId,
+      clearCustomBellSchedule: true,
+    );
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
+  }
+
+  Future<void> setCustomBellSchedule(List<BellPeriod>? customSchedule) async {
+    _data = _data.copyWith(
+      customBellSchedule: customSchedule,
+      clearCustomBellSchedule: customSchedule == null || customSchedule.isEmpty,
+    );
+    await _storageService.saveTimetable(_data);
+    notifyListeners();
+    await _syncSideEffects();
   }
 
   Future<void> setShowNonCurrentWeek(bool value) async {
@@ -264,8 +290,9 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _syncSideEffects() async {
-    await _widgetService.syncWidgets(_data, _config);
-    await _notificationService.rescheduleAll(_data, _config);
+    final activeConfig = config;
+    await _widgetService.syncWidgets(_data, activeConfig);
+    await _notificationService.rescheduleAll(_data, activeConfig);
   }
 }
 

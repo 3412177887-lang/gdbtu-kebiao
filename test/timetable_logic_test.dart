@@ -208,4 +208,40 @@ void main() {
       expect(colored[0].colorIndex, isNot(colored[2].colorIndex));
     });
   });
+
+  group('Campus bell schedule switching & custom override', () {
+    test('switches cleanly between Xinghu and Dawang official bell schedules and supports custom override', () {
+      final base = _sampleConfig();
+
+      final xinghu = base.withEffectiveBellSchedule(
+        campusId: AppRemoteConfig.campusXinghu,
+      );
+      expect(xinghu.periodOf(1)?.start, '08:00');
+      expect(xinghu.periodOf(5)?.start, '14:30');
+
+      final dawang = base.withEffectiveBellSchedule(
+        campusId: AppRemoteConfig.campusDawang,
+      );
+      expect(dawang.periodOf(1)?.start, '08:15');
+      expect(dawang.periodOf(2)?.start, '09:05');
+      expect(dawang.periodOf(5)?.start, '14:15');
+      expect(dawang.periodOf(7)?.start, '16:00');
+      expect(dawang.periodOf(10)?.end, '21:05');
+
+      final custom = dawang.withEffectiveBellSchedule(
+        campusId: AppRemoteConfig.campusDawang,
+        customBellSchedule: const [
+          BellPeriod(
+            period: 1,
+            label: '第1节',
+            section: '上午',
+            start: '08:20',
+            end: '09:05',
+          ),
+        ],
+      );
+      expect(custom.periodOf(1)?.start, '08:20');
+      expect(custom.periodOf(1)?.end, '09:05');
+    });
+  });
 }

@@ -28,6 +28,8 @@ class TimetableData {
   final List<String> exemptCourseNames;
 
   // User preferences
+  final String campusId; // 'xinghu' | 'dawang'
+  final List<BellPeriod>? customBellSchedule;
   final bool reminderEnabled;
   final bool calendarReminderEnabled;
   final int reminderMinutesBefore;
@@ -42,12 +44,17 @@ class TimetableData {
     required this.courses,
     this.unslottedCourses = const [],
     this.exemptCourseNames = const [],
+    this.campusId = AppRemoteConfig.campusXinghu,
+    this.customBellSchedule,
     this.reminderEnabled = true,
     this.calendarReminderEnabled = false,
     this.reminderMinutesBefore = 15,
     this.showNonCurrentWeekInGrid = false,
     this.hasCompletedOnboarding = false,
   });
+
+  bool get hasCustomBellSchedule =>
+      customBellSchedule != null && customBellSchedule!.isNotEmpty;
 
   bool get hasAnyCourses => courses.isNotEmpty || unslottedCourses.isNotEmpty;
 
@@ -156,6 +163,9 @@ class TimetableData {
     List<CourseItem>? courses,
     List<UnslottedCourse>? unslottedCourses,
     List<String>? exemptCourseNames,
+    String? campusId,
+    List<BellPeriod>? customBellSchedule,
+    bool clearCustomBellSchedule = false,
     bool? reminderEnabled,
     bool? calendarReminderEnabled,
     int? reminderMinutesBefore,
@@ -170,6 +180,10 @@ class TimetableData {
       courses: courses ?? this.courses,
       unslottedCourses: unslottedCourses ?? this.unslottedCourses,
       exemptCourseNames: exemptCourseNames ?? this.exemptCourseNames,
+      campusId: campusId ?? this.campusId,
+      customBellSchedule: clearCustomBellSchedule
+          ? null
+          : (customBellSchedule ?? this.customBellSchedule),
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       calendarReminderEnabled:
           calendarReminderEnabled ?? this.calendarReminderEnabled,
@@ -219,6 +233,11 @@ class TimetableData {
       exemptCourseNames: ((json['exemptCourseNames'] as List<dynamic>?) ?? const [])
           .map((e) => e.toString())
           .toList(),
+      campusId: json['campusId'] as String? ?? AppRemoteConfig.campusXinghu,
+      customBellSchedule: (json['customBellSchedule'] as List<dynamic>?)
+          ?.whereType<Map<String, dynamic>>()
+          .map(BellPeriod.fromJson)
+          .toList(),
       reminderEnabled: json['reminderEnabled'] as bool? ?? true,
       calendarReminderEnabled:
           json['calendarReminderEnabled'] as bool? ?? false,
@@ -239,6 +258,10 @@ class TimetableData {
         'courses': courses.map((e) => e.toJson()).toList(),
         'unslottedCourses': unslottedCourses.map((e) => e.toJson()).toList(),
         'exemptCourseNames': exemptCourseNames,
+        'campusId': campusId,
+        if (customBellSchedule != null && customBellSchedule!.isNotEmpty)
+          'customBellSchedule':
+              customBellSchedule!.map((e) => e.toJson()).toList(),
         'reminderEnabled': reminderEnabled,
         'calendarReminderEnabled': calendarReminderEnabled,
         'reminderMinutesBefore': reminderMinutesBefore,

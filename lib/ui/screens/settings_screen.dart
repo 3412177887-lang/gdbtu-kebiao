@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../models/app_config.dart';
 import '../../models/timetable_state.dart';
+import '../../services/feedback_service.dart';
 import '../../services/native_bridge.dart';
 import '../../services/notification_service.dart';
 import '../../services/update_service.dart';
+import '../widgets/bell_schedule_editor_sheet.dart';
 import '../widgets/feedback_sheet.dart';
 import '../widgets/rubber_segment.dart';
 import '../widgets/update_dialog.dart';
@@ -20,6 +22,8 @@ class SettingsScreen extends StatefulWidget {
   final Future<CalendarTestResult> Function() onSendCalendarTestReminder;
   final ValueChanged<bool> onShowNonCurrentWeekChanged;
   final ValueChanged<String> onStartMondayChanged;
+  final ValueChanged<String> onCampusChanged;
+  final ValueChanged<List<BellPeriod>?> onCustomBellScheduleChanged;
   final ValueChanged<String> onUnexemptCourse;
   final VoidCallback onRestoreHiddenCourses;
   final VoidCallback onCheckRemoteConfig;
@@ -38,6 +42,8 @@ class SettingsScreen extends StatefulWidget {
     required this.onSendCalendarTestReminder,
     required this.onShowNonCurrentWeekChanged,
     required this.onStartMondayChanged,
+    required this.onCampusChanged,
+    required this.onCustomBellScheduleChanged,
     required this.onUnexemptCourse,
     required this.onRestoreHiddenCourses,
     required this.onCheckRemoteConfig,
@@ -57,6 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   LocalAppInfo _appInfo = LocalAppInfo.fallback;
   ReminderDiagnostics _diag = ReminderDiagnostics.fallback;
   ReleaseInfo? _availableUpdate;
+  int _unreadFeedbackReplies = 0;
   bool _checkingUpdate = false;
   bool _syncingCalendar = false;
 
@@ -66,6 +73,15 @@ class _SettingsScreenState extends State<SettingsScreen>
     WidgetsBinding.instance.addObserver(this);
     _loadAppInfo();
     _checkUpdateOnSettingsEntry();
+    _checkFeedbackReplies();
+  }
+
+  Future<void> _checkFeedbackReplies() async {
+    final list = await FeedbackService.refreshReplies();
+    if (!mounted) return;
+    setState(() {
+      _unreadFeedbackReplies = FeedbackService.countUnreadReplies(list);
+    });
   }
 
   Future<void> _checkUpdateOnSettingsEntry() async {
@@ -503,42 +519,18 @@ class _SettingsScreenState extends State<SettingsScreen>
     widget.onStartMondayChanged(formatted);
   }
 
-  void _showBellScheduleSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            children: [
-              const Text(
-                '学校作息时间表（第 1–11 节）',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              ...widget.config.bellSchedule.map(
-                (b) => ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    radius: 14,
-                    child: Text(
-                      '${b.period}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  title: Text('${b.section} ${b.label}'),
-                  trailing: Text(
-                    '${b.start} - ${b.end}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+  Future<void> _showBellScheduleSheet(BuildContext context) async {
+    final result = await showBellScheduleEditorSheet(
+      context,
+      campusId: widget.data.campusId,
+      currentSchedule: widget.config.bellSchedule,
+      campusDefaultSchedule:
+          widget.config.defaultScheduleForCampus(widget.data.campusId),
+      isCustomized: widget.data.hasCustomBellSchedule,
+    );
+    if (result == null || !context.mounted) return;
+    widget.onCustomBellScheduleChanged(
+      result.resetToDefault ? null : result.customSchedule,
     );
   }
 
@@ -641,10 +633,92 @@ class _SettingsScreenState extends State<SettingsScreen>
                   onTap: () => _pickStartMonday(context),
                 ),
                 const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.location_city_rounded, size: 19),
+                          const SizedBox(width: 8),
+                          const Text(
+                            '所属校区作息',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${config.periodOf(1)?.start ?? "08:00"} 上午 · ${config.periodOf(5)?.start ?? "14:30"} 下午',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      RubberSegment<String>(
+                        expand: true,
+                        height: 36,
+                        fontSize: 13,
+                        radius: 10,
+                        inset: 3,
+                        items: const [
+                          RubberSegmentItem(
+                            value: AppRemoteConfig.campusXinghu,
+                            label: '星湖校区（08:00）',
+                          ),
+                          RubberSegmentItem(
+                            value: AppRemoteConfig.campusDawang,
+                            label: '大旺校区（08:15）',
+                          ),
+                        ],
+                        value: data.campusId,
+                        onChanged: widget.onCampusChanged,
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.access_time_rounded),
-                  title: const Text('查看作息时间表'),
-                  subtitle: const Text('上午 08:00 起 · 晚课 21:10 止'),
+                  title: Row(
+                    children: [
+                      const Text('作息时间表与自定义'),
+                      if (data.hasCustomBellSchedule) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF3B82F6)
+                                .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Text(
+                            '已自定义',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF60A5FA),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  subtitle: Text(
+                    '${AppRemoteConfig.campusDisplayName(data.campusId)} · '
+                    '第1节 ${config.periodOf(1)?.start ?? "08:00"} 起 · '
+                    '第10节 ${config.periodOf(10)?.end ?? "21:10"} 止（点击可逐节修改）',
+                  ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _showBellScheduleSheet(context),
                 ),
@@ -810,13 +884,49 @@ class _SettingsScreenState extends State<SettingsScreen>
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.feedback_outlined),
-                  title: const Text('意见反馈与 Bug 上报'),
-                  subtitle: const Text('遇到闪退、适配问题或好点子？直接传给作者'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => showFeedbackSheet(
-                    context,
-                    configVersion: config.configVersion,
+                  title: Row(
+                    children: [
+                      const Text('意见反馈与 Bug 上报'),
+                      if (_unreadFeedbackReplies > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            _unreadFeedbackReplies == 1
+                                ? '作者已回复'
+                                : '$_unreadFeedbackReplies 条新回复',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
+                  subtitle: Text(
+                    _unreadFeedbackReplies > 0
+                        ? '作者已回复你的反馈，点击进入「我的记录」查看'
+                        : '遇到闪退、适配问题或好点子？直接传给作者并接收回复',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    await showFeedbackSheet(
+                      context,
+                      configVersion: config.configVersion,
+                      openHistoryFirst: _unreadFeedbackReplies > 0,
+                    );
+                    await _checkFeedbackReplies();
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(

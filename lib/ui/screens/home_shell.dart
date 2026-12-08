@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app.dart';
+import '../../models/app_config.dart';
 import '../../models/course.dart';
 import '../widgets/aurora_background.dart';
 import '../widgets/course_detail_sheet.dart';
@@ -231,6 +232,33 @@ class _HomeShellState extends State<HomeShell> {
                 widget.controller.setShowNonCurrentWeek(v),
             onStartMondayChanged: (d) =>
                 widget.controller.setSemesterStartMonday(d),
+            onCampusChanged: (campusId) async {
+              await widget.controller.setCampus(campusId);
+              if (mounted) {
+                final name = AppRemoteConfig.campusDisplayName(campusId);
+                final firstStart =
+                    widget.controller.config.periodOf(1)?.start ?? '08:00';
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('已切换为$name作息（$firstStart 上课），并同步更新提醒与小组件'),
+                  ),
+                );
+              }
+            },
+            onCustomBellScheduleChanged: (custom) async {
+              await widget.controller.setCustomBellSchedule(custom);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      custom == null
+                          ? '已恢复${AppRemoteConfig.campusDisplayName(widget.controller.data.campusId)}默认作息并同步提醒'
+                          : '已保存自定义作息时间表，并同步更新提醒与小组件',
+                    ),
+                  ),
+                );
+              }
+            },
             onUnexemptCourse: (name) async {
               await widget.controller.unexemptCourseByName(name);
               if (mounted) {
