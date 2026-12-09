@@ -1,0 +1,71 @@
+name: Build iOS unsigned IPA with widget (GClass 课刻)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa-widget:
+    name: Build iOS IPA with WidgetKit extension (no codesign)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Flutter 3.27.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Bootstrap iOS platform shell
+        run: flutter create --org fun.arousx --project-name gdbtu_kebiao --platforms android,ios .
+
+      - name: Apply native patches
+        run: node scripts/prepare_native.mjs
+
+      - name: Integrate WidgetKit extension into Xcode project
+        run: |
+          set -e
+          (ruby -e "require 'xcodeproj'" >/dev/null 2>&1) || sudo gem install xcodeproj --no-document
+          ruby scripts/add_ios_widget.rb
+          echo "--- pbxproj widget refs: $(grep -c GdbtuKebiaoWidgets ios/Runner.xcodeproj/project.pbxproj)"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Verify widget extension inside app
+        run: |
+          set -e
+          APPX="build/ios/iphoneos/Runner.app/PlugIns/GdbtuKebiaoWidgets.appex"
+          test -d "$APPX"
+          ls -lh build/ios/iphoneos/Runner.app/PlugIns/
+          plutil -p "$APPX/Info.plist"
+          otool -L "$APPX/GdbtuKebiaoWidgets" | head -n 8
+
+      - name: Package unsigned IPA
+        run: |
+          set -e
+          APP="build/ios/iphoneos/Runner.app"
+          rm -rf Payload GClass-KeKe-widget.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/Runner.app
+          zip -qry GClass-KeKe-widget.ipa Payload
+          unzip -l GClass-KeKe-widget.ipa | grep -i plugins
+          ls -lh GClass-KeKe-widget.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GClass-KeKe-widget-ipa
+          path: GClass-KeKe-widget.ipa
+          retention-days: 30
