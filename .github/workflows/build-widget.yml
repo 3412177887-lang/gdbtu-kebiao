@@ -43,23 +43,31 @@ jobs:
       - name: Build iOS (no codesign)
         run: flutter build ios --release --no-codesign
 
-      - name: Verify widget extension inside app
+      - name: Inspect built products
         run: |
           set -e
-          APPX="build/ios/iphoneos/Runner.app/PlugIns/GdbtuKebiaoWidgets.appex"
-          test -d "$APPX"
-          ls -lh build/ios/iphoneos/Runner.app/PlugIns/
-          plutil -p "$APPX/Info.plist"
-          otool -L "$APPX/GdbtuKebiaoWidgets" | head -n 8
+          ls -lh build/ios/iphoneos/
+          APPEX=$(find build/ios -type d -name 'GdbtuKebiaoWidgets.appex' | head -n 1)
+          echo "appex = $APPEX"
+          test -n "$APPEX"
+          ls -lh "$APPEX"
+          plutil -p "$APPEX/Info.plist"
 
-      - name: Package unsigned IPA
+      - name: Package unsigned IPA (embed appex manually)
         run: |
           set -e
           APP="build/ios/iphoneos/Runner.app"
+          APPEX=$(find build/ios -type d -name 'GdbtuKebiaoWidgets.appex' | head -n 1)
+          test -n "$APPEX"
+          mkdir -p "$APP/PlugIns"
+          rm -rf "$APP/PlugIns/GdbtuKebiaoWidgets.appex"
+          cp -R "$APPEX" "$APP/PlugIns/"
+          test -f "$APP/PlugIns/GdbtuKebiaoWidgets.appex/GdbtuKebiaoWidgets"
           rm -rf Payload GClass-KeKe-widget.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/Runner.app
           zip -qry GClass-KeKe-widget.ipa Payload
+          echo "--- ipa contents (PlugIns) ---"
           unzip -l GClass-KeKe-widget.ipa | grep -i plugins
           ls -lh GClass-KeKe-widget.ipa
 
