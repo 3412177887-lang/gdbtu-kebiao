@@ -109,10 +109,12 @@ runner.build_configurations.each do |config|
 end
 
 runner.add_dependency(ext)
-embed = runner.new_copy_files_build_phase('Embed App Extensions')
-embed.dst_subfolder_spec = '13'
-embed.dst_path = ''
-embed.add_file_reference(ext.product_reference)
+
+# NOTE: deliberately NO "Embed App Extensions" copy phase.
+# Xcode 15/16 fuses a copy-files phase with Flutter's always-run "Thin Binary"
+# script phase, which produces a dependency cycle ("Cycle inside Runner").
+# The built .appex is instead injected into Runner.app/PlugIns at packaging time.
+puts '[widget] appex will be embedded at packaging time (no copy phase)'
 
 project.save
 puts "[widget] saved project: targets = #{project.targets.map(&:name).join(', ')}"
